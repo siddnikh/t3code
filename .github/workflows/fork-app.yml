@@ -75,19 +75,8 @@ jobs:
         with:
           install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
 
-      - name: Apply the fork's name and icon
-        run: |
-          node scripts/fork/brand.mjs
-          node scripts/update-release-package-versions.ts "$VERSION"
-
-      # The build script reads GITHUB_REPOSITORY to add an update feed. macOS refuses to
-      # self-update an app without an Apple certificate, so this one must not have a feed.
       - name: Build app
-        env:
-          T3CODE_TELEMETRY_CHANNEL: dev
-        run: |
-          env -u GITHUB_REPOSITORY node scripts/build-desktop-artifact.ts --platform mac --target dmg \
-            --arch "${{ matrix.arch }}" --build-version "$VERSION" --verbose
+        run: scripts/fork/build-app.sh
 
       - name: Check the app opens
         run: |
