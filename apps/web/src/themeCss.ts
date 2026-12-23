@@ -7,6 +7,7 @@ import { themeCssValueFetches, themeCssWithoutDeclarations } from "@t3tools/shar
 
 let themeSheet: CSSStyleSheet | null = null;
 let appliedCss = "";
+let keyframesHeld = false;
 
 type RuleParent = Pick<CSSStyleSheet, "cssRules" | "deleteRule">;
 
@@ -103,6 +104,24 @@ function stripFetches(parent: RuleParent): void {
   }
 }
 
+/** An animation whose keyframes are gone does not run, and the app's own keyframes stay. */
+function dropKeyframes(parent: RuleParent): void {
+  for (let index = parent.cssRules.length - 1; index >= 0; index--) {
+    const rule = parent.cssRules[index];
+    if (rule instanceof CSSKeyframesRule) parent.deleteRule(index);
+    else if (rule && isRuleParent(rule)) dropKeyframes(rule);
+  }
+}
+
+/** Stops the theme's own animations, or lets them run again. */
+export function setThemeCssStill(still: boolean): void {
+  if (still === keyframesHeld) return;
+  keyframesHeld = still;
+  const css = appliedCss;
+  appliedCss = "";
+  applyThemeCss(css);
+}
+
 const themeCssListeners = new Set<() => void>();
 
 /**
@@ -130,6 +149,7 @@ export function applyThemeCss(css: string | undefined): void {
   try {
     themeSheet.replaceSync(withoutFetchingShorthands(next));
     stripFetches(themeSheet);
+    if (keyframesHeld) dropKeyframes(themeSheet);
   } catch (error) {
     // A half-cleaned sheet can still fetch; leave none applied so the next call retries.
     themeSheet.replaceSync("");

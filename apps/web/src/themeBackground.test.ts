@@ -16,7 +16,9 @@ vi.mock(import("./state/primaryEnvironment"), async () => {
 vi.mock(import("./state/server"), async () => {
   const { Atom } = await import("effect/reactivity");
   return {
-    themeServerEnvironmentThemesAtom: Atom.make([{ id: "nightfall", background: "revision-1" }]),
+    themeServerEnvironmentThemesAtom: Atom.make([
+      { id: "nightfall", background: "revision-1", backgroundStill: "revision-2" },
+    ]),
   } as never;
 });
 vi.mock(import("./state/session"), async () => {
@@ -37,7 +39,12 @@ vi.mock(
     }) as never,
 );
 
-import { applyThemeBackground, startThemeBackground } from "./themeBackground";
+import {
+  applyThemeBackground,
+  setThemeBackgroundMotion,
+  startThemeBackground,
+} from "./themeBackground";
+import { assetEnvironment } from "./state/assets";
 import { invalidateCustomThemes } from "./themePalette";
 
 const BACKGROUND = "--theme-background-image";
@@ -47,6 +54,7 @@ const loaded = async () => ({ ok: true, blob: async () => image });
 
 function setup(storage: Record<string, string> = {}) {
   vi.useFakeTimers();
+  setThemeBackgroundMotion("calm");
   const properties = new Map<string, string>();
   const browser = Object.assign(new EventTarget(), {
     localStorage: { getItem: (key: string) => storage[key] ?? null },
@@ -107,5 +115,43 @@ describe("theme backgrounds", () => {
     }
     expect(t.fetchBackground).toHaveBeenCalledTimes(5);
     expect(t.properties.get(BACKGROUND)).toMatch(/^url\("blob:/);
+  });
+
+  it("loads only the file for the motion level, keeping the old one until it arrives", async () => {
+    using t = setup();
+    t.fetchBackground.mockImplementation(loaded);
+    query.mockClear();
+
+    applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(0);
+    const calm = t.properties.get(BACKGROUND);
+    // The theme has no lively file, so the calm one already shown is the right one.
+    setThemeBackgroundMotion("lively");
+    expect(t.fetchBackground).toHaveBeenCalledTimes(1);
+
+    setThemeBackgroundMotion("still");
+    expect(t.properties.get(BACKGROUND)).toBe(calm);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.fetchBackground).toHaveBeenCalledTimes(2);
+    expect(t.properties.get(BACKGROUND)).not.toBe(calm);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for the saved level before picking among variants", async () => {
+    using t = setup();
+    t.fetchBackground.mockImplementation(loaded);
+    const createUrl = vi.mocked(assetEnvironment.createUrl);
+    createUrl.mockClear();
+    setThemeBackgroundMotion(null);
+
+    applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.fetchBackground).not.toHaveBeenCalled();
+
+    setThemeBackgroundMotion("still");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(createUrl.mock.calls.map(([call]) => call.input.resource)).toEqual([
+      { _tag: "environment-theme-background", themeId: "nightfall", variant: "still" },
+    ]);
   });
 });

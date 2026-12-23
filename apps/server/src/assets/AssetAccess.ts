@@ -17,7 +17,7 @@ import {
   NativeAppIconReference,
 } from "@t3tools/contracts/assets";
 import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
-import { EnvironmentThemeId } from "@t3tools/contracts/server";
+import { EnvironmentThemeId, ThemeBackgroundVariant } from "@t3tools/contracts/server";
 import { EnvironmentWidgetId } from "@t3tools/contracts/chatWidget";
 import {
   hostPreviewMimeTypeFromExtension,
@@ -190,6 +190,7 @@ const AssetClaimsSchema = Schema.Union([
     version: Schema.Literal(1),
     kind: Schema.Literal("environment-theme-background"),
     themeId: EnvironmentThemeId,
+    variant: Schema.optional(ThemeBackgroundVariant),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -953,6 +954,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         version: 1,
         kind: "environment-theme-background",
         themeId: input.resource.themeId,
+        ...(input.resource.variant === undefined ? {} : { variant: input.resource.variant }),
         expiresAt,
       };
       fileName = `${input.resource.themeId}-background`;
@@ -1157,9 +1159,12 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
     const themesDir = yield* fileSystem
       .realPath(config.environmentThemesDir)
       .pipe(Effect.orElseSucceed(() => null));
-    const findImage =
-      claims.kind === "environment-theme-preview" ? findThemePreview : findThemeBackground;
-    const image = themesDir === null ? null : findImage(themesDir, claims.themeId);
+    const image =
+      themesDir === null
+        ? null
+        : claims.kind === "environment-theme-preview"
+          ? findThemePreview(themesDir, claims.themeId)
+          : findThemeBackground(themesDir, claims.themeId, undefined, claims.variant);
     if (image === null) return null;
     const file = yield* openMediaFile(image.path).pipe(
       Effect.tapError((cause) =>
