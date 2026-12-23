@@ -1,0 +1,4 @@
+interface:
+  display_name: "T3 Theme Builder"
+  short_description: "Turn a reference image into an animated T3 Code theme"
+  default_prompt: "Use $t3-theme-builder to turn this reference image into a T3 Code theme."

@@ -1,0 +1,75 @@
+/* The art is one image pixel per cell, __W__ x __H__. Cells are snapped to whole device pixels. */
+__SEL__ {
+  --th-w: max(100vw, __RATIO__vh);
+}
+@supports (width: round(up, 1px, 1px)) {
+  __SEL__ {
+    --th-w: round(up, max(100vw, __RATIO__vh), __W__px);
+  }
+  @media (min-resolution: 2dppx) {
+    __SEL__ {
+      --th-w: round(up, max(100vw, __RATIO__vh), __HALF_W__px);
+    }
+  }
+}
+__SEL__ {
+  --th-cell: calc(var(--th-w) / __W__);
+  --th-art: var(--theme-background-image, none) 100% 100% / var(--th-w) auto no-repeat fixed;
+}
+[data-workspace-area="conversation"] {
+  image-rendering: __RENDERING__;
+}
+[data-workspace-area="conversation"] > * {
+  image-rendering: auto;
+}
+[data-slot="sidebar-inner"] {
+  background: __SIDE__ !important;
+}
+[data-chat-header],
+[data-settings-page-scroll] {
+  background: __CANVAS__ !important;
+}
+/* Top first: the solid reading column, the grid, the art. With less than __MARGIN__px of margin in
+   total, the column takes the whole width. */
+[data-workspace-area="conversation"] {
+  --th-col: calc(var(--chat-content-max-width, 46rem) + 3rem);
+  --th-slab: max(var(--th-col), min(100%, calc((var(--th-col) + __MARGIN__px - 100%) * 9999)));
+  --th-mid: calc(50% + (var(--chat-lane-inset-start, 0px) - var(--chat-lane-inset-end, 0px)) / 2);
+  background:
+    linear-gradient(
+        90deg,
+        __EDGE__ 0 1px,
+        __CANVAS__ 1px calc(100% - 1px),
+        __EDGE__ calc(100% - 1px)
+      )
+      var(--th-mid) 0 / var(--th-slab) 100% no-repeat,
+    __GRID__var(--th-art),
+    __CANVAS__ !important;
+}
+/* A new thread has only a heading, which sits on its own solid plate. */
+[data-workspace-area="conversation"]:not(:has([data-timeline-row-kind])) {
+  background:
+    __PLATE__ var(--th-mid) 50% / min(720px, calc(100% - 32px)) 220px no-repeat,
+    __GRID__var(--th-art),
+    __CANVAS__ !important;
+}
+/* The composer floats over the scroller: fade rows out behind it. The mask only hides text. */
+[data-chat-canvas]:has(> [data-chat-composer-overlay]) .messages-timeline-scroll {
+  --th-bar: var(--app-scrollbar-width, 6px);
+  mask:
+    linear-gradient(#000 calc(100% - 68px), transparent calc(100% - 28px)) 0 0 /
+      calc(100% - var(--th-bar)) 100% no-repeat,
+    linear-gradient(#000, #000) 100% 0 / var(--th-bar) 100% no-repeat !important;
+}
+/* The composer floats over text and art, so it must be solid. */
+[data-slot="composer-host"] {
+  background: __SURFACE__ !important;
+  box-shadow: 0 0 0 1px __EDGE__ !important;
+}
+[data-slot="composer-host"]:focus-within {
+  box-shadow: 0 0 0 2px __ACCENT__ !important;
+}
+[data-slot="composer-host"]::after {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
