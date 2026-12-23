@@ -145,6 +145,10 @@ jobs:
         run: |
           set -euo pipefail
           (( ${{ inputs.attempt }} < 12 )) || exit 0
+          # A newer build cancelled this one. A retry would take its place in the queue.
+          newer=$(gh api "repos/$GH_REPO/actions/workflows/fork-app.yml/runs?per_page=20" \
+            --jq "[.workflow_runs[] | select(.run_number > $GITHUB_RUN_NUMBER and .status != \"completed\")] | length")
+          (( newer == 0 )) || exit 0
           gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '
             [.jobs[] | select((.name | startswith("Build ")) and .conclusion == "cancelled" and (.runner_name // "") == "")
               | .name | ltrimstr("Build ")]
