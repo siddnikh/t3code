@@ -16,6 +16,13 @@ import { useThemeEditorStore } from "./themeEditorStore";
 // An open popup or dialog takes Escape before the preview does.
 const ESCAPE_OWNERS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
 
+// Toasts have dialog roles, but one on screen must not let Escape through to stop a running turn.
+function isEscapeClaimedByPopup(): boolean {
+  return Array.from(document.querySelectorAll(ESCAPE_OWNERS)).some(
+    (element) => !element.closest('[data-slot^="toast"]'),
+  );
+}
+
 export function ThemePreviewHost() {
   const themeId = usePreviewedTheme();
   return themeId === null ? null : <ThemePreviewBar themeId={themeId} />;
@@ -59,7 +66,7 @@ function ThemePreviewBar({ themeId }: { themeId: string }) {
           capture: true,
           onKeyDown: (event) => {
             if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return false;
-            if (document.querySelector(ESCAPE_OWNERS)) return false;
+            if (isEscapeClaimedByPopup()) return false;
             event.preventDefault();
             event.stopPropagation();
             if (!event.repeat) backRef.current();

@@ -72,6 +72,11 @@ function PreviewImage({
   );
 }
 
+// A card picked at the edge of the scrolling gallery would otherwise hide its actions.
+function scrollIntoView(node: HTMLDivElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
 function ThemeGalleryCard({
   environmentId,
   theme,
@@ -124,7 +129,7 @@ function ThemeGalleryCard({
         ) : null}
       </button>
       {picked ? (
-        <div className="flex flex-wrap gap-2 px-3 pb-3">
+        <div className="flex flex-wrap gap-2 px-3 pb-3" ref={scrollIntoView}>
           <Button size="xs" onClick={onPreview}>
             {gt`Preview`}
           </Button>
