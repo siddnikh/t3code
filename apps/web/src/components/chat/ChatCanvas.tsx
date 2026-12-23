@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { useStore } from "zustand";
 import { ChatCanvasContext, ChatCanvasTimelineContext } from "./ChatCanvasContext";
+import { ChatWidgetGutters } from "./ChatWidgetGutters";
 import type { ChatCanvasPreview } from "./chatCanvasLayout";
 import {
   resolveCardLaneAnchor,
@@ -250,6 +251,13 @@ export function ChatCanvas({
           className="pointer-events-none invisible absolute h-0 w-(--thread-details-panel-width)"
         />
         <ChatCanvasTimelineContext value={timelineContext}>{children}</ChatCanvasTimelineContext>
+        <ChatWidgetGutters
+          threadRef={threadRef}
+          model={model}
+          timelineGutter={measurements.timelineGutter}
+          findBar={measurements.findBar}
+          detailsCardOpen={detailsCardInlineOpen}
+        />
       </div>
     </ChatCanvasContext>
   );

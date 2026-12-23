@@ -29,6 +29,7 @@ import { ManagedPolicySummary } from "./managedPolicy.ts";
 import { ModelCapabilities, ModelCapabilityProfiles, ProviderOptionDescriptor } from "./model.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 import { HostPressure } from "./resourceTelemetry.ts";
+import { EnvironmentWidget } from "./chatWidget.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import {
   ServerProviderUsageLimits,
@@ -1275,6 +1276,8 @@ export const ServerConfig = Schema.Struct({
    * subscriber the same array twice per connect.
    */
   environmentThemes: Schema.optional(Schema.Array(EnvironmentTheme)),
+  /** Stream-only and opt-in, like `environmentThemes`. */
+  environmentWidgets: Schema.optional(Schema.Array(EnvironmentWidget)),
   /** Stream-only and opt-in; the source stream emits the current set on subscribe. */
   usageLimitSources: Schema.optional(UsageLimitSourceSnapshots),
   /** Stream-only and opt-in, like `usageLimitSources`; absent while there is none. */
@@ -1459,6 +1462,7 @@ export function serverConfigSnapshotDigest(config: ServerConfig): string {
     serverTime: _serverTime,
     lastEventLoopStall: _lastEventLoopStall,
     environmentThemes: _environmentThemes,
+    environmentWidgets: _environmentWidgets,
     usageLimitSources: _usageLimitSources,
     hostPressure: _hostPressure,
     providers,
@@ -1510,6 +1514,7 @@ export function expandSnapshotUnchangedConfig(
 ): ServerConfig {
   const {
     environmentThemes: _themes,
+    environmentWidgets: _widgets,
     usageLimitSources: _sources,
     hostPressure: _pressure,
     lastEventLoopStall: _stall,
@@ -1584,6 +1589,20 @@ export const ServerConfigStreamEnvironmentThemesUpdatedEvent = Schema.Struct({
 export type ServerConfigStreamEnvironmentThemesUpdatedEvent =
   typeof ServerConfigStreamEnvironmentThemesUpdatedEvent.Type;
 
+export const ServerConfigEnvironmentWidgetsUpdatedPayload = Schema.Struct({
+  widgets: Schema.Array(EnvironmentWidget),
+});
+export type ServerConfigEnvironmentWidgetsUpdatedPayload =
+  typeof ServerConfigEnvironmentWidgetsUpdatedPayload.Type;
+
+export const ServerConfigStreamEnvironmentWidgetsUpdatedEvent = Schema.Struct({
+  version: Schema.Literal(1),
+  type: Schema.Literal("environmentWidgetsUpdated"),
+  payload: ServerConfigEnvironmentWidgetsUpdatedPayload,
+});
+export type ServerConfigStreamEnvironmentWidgetsUpdatedEvent =
+  typeof ServerConfigStreamEnvironmentWidgetsUpdatedEvent.Type;
+
 export const ServerConfigUsageLimitSourcesUpdatedPayload = Schema.Struct({
   sources: UsageLimitSourceSnapshots,
 });
@@ -1648,6 +1667,7 @@ export const ServerConfigStreamEvent = Schema.Union([
   ServerConfigStreamSettingsUpdatedEvent,
   ServerConfigStreamSettingsPatchedEvent,
   ServerConfigStreamEnvironmentThemesUpdatedEvent,
+  ServerConfigStreamEnvironmentWidgetsUpdatedEvent,
   ServerConfigStreamUsageLimitSourcesUpdatedEvent,
   ServerConfigStreamHostPressureUpdatedEvent,
   ServerConfigStreamDiscoveryUpdatedEvent,

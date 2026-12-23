@@ -179,6 +179,7 @@ import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.ts";
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
+import * as EnvironmentWidgets from "./environmentWidgets.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -2320,6 +2321,7 @@ export const layerServerConfigWsRpc = (options: {
       const keybindings = yield* Keybindings.Keybindings;
       const featureFlags = yield* FeatureFlags.FeatureFlags;
       const environmentTheme = yield* EnvironmentTheme.EnvironmentThemeService;
+      const environmentWidgets = yield* EnvironmentWidgets.EnvironmentWidgetService;
       const externalLauncher = yield* ExternalLauncher.ExternalLauncher;
       const remoteOpenTargets = yield* RemoteOpenTargets.RemoteOpenTargets;
       const directEndpoints = yield* DirectEndpoints.DirectEndpoints;
@@ -2806,6 +2808,16 @@ export const layerServerConfigWsRpc = (options: {
                       })),
                     )
                   : Stream.empty;
+              const environmentWidgetUpdates =
+                input.environmentWidgets === true
+                  ? environmentWidgets.streamChanges.pipe(
+                      Stream.map((widgets) => ({
+                        version: 1 as const,
+                        type: "environmentWidgetsUpdated" as const,
+                        payload: { widgets },
+                      })),
+                    )
+                  : Stream.empty;
               const usageLimitSourceUpdates =
                 input.usageLimitSources === true
                   ? usageLimitSources.streamChanges.pipe(
@@ -2874,7 +2886,7 @@ export const layerServerConfigWsRpc = (options: {
                   Stream.merge(
                     settingsUpdates,
                     Stream.merge(
-                      environmentThemeUpdates,
+                      Stream.merge(environmentThemeUpdates, environmentWidgetUpdates),
                       Stream.merge(usageLimitSourceUpdates, hostPressureUpdates),
                     ),
                   ),
@@ -4841,6 +4853,7 @@ const layerWsRpc = (
                 input.resource._tag === "attachment" ||
                 input.resource._tag === "native-app-icon" ||
                 input.resource._tag === "environment-theme-background" ||
+                input.resource._tag === "environment-widget" ||
                 input.resource._tag === "tool-output-image" ||
                 input.resource._tag === SOURCE_CONTROL_MEDIA_ASSET ||
                 // A network path is served only from the thread's project, looked up below.

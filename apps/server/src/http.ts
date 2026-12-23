@@ -865,6 +865,7 @@ export const layerAssetRoute = HttpRouter.add(
       const headers = {
         "cache-control": "private, max-age=3600",
         "x-content-type-options": "nosniff",
+        ...("headers" in asset ? asset.headers : undefined),
         etag,
       };
       if (matchesIfNoneMatch(request.headers["if-none-match"], etag)) {

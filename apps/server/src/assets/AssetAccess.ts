@@ -18,6 +18,7 @@ import {
 } from "@t3tools/contracts/assets";
 import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { EnvironmentThemeId } from "@t3tools/contracts/server";
+import { EnvironmentWidgetId } from "@t3tools/contracts/chatWidget";
 import {
   hostPreviewMimeTypeFromExtension,
   isWorkspaceAudioPreviewPath,
@@ -49,6 +50,7 @@ import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { findThemeBackground } from "../environmentTheme.ts";
+import { readEnvironmentWidgetFile } from "../environmentWidgets.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
@@ -192,6 +194,12 @@ const AssetClaimsSchema = Schema.Union([
   }),
   Schema.Struct({
     version: Schema.Literal(1),
+    kind: Schema.Literal("environment-widget"),
+    widgetId: EnvironmentWidgetId,
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
     kind: Schema.Literal("tool-output-image"),
     threadId: ThreadId,
     itemId: TurnItemId,
@@ -214,6 +222,14 @@ const AssetClaimsJson = Schema.fromJsonString(AssetClaimsSchema);
 const decodeAssetClaims = Schema.decodeUnknownOption(AssetClaimsJson);
 const encodeAssetClaims = Schema.encodeSync(AssetClaimsJson);
 
+// The sandbox directive gives the page an opaque origin if the signed URL is opened directly.
+// no-store: the client caches widget HTML by revision, and each mint is a new URL the disk cache would only pile up.
+const ENVIRONMENT_WIDGET_HEADERS = {
+  "cache-control": "private, no-store",
+  "content-security-policy":
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:",
+};
+
 export type ResolvedAsset =
   | {
       readonly kind: "file";
@@ -229,6 +245,8 @@ export type ResolvedAsset =
       readonly kind: "bytes";
       readonly bytes: Uint8Array;
       readonly mimeType: string;
+      /** Replace the route's default headers of the same name. */
+      readonly headers?: Readonly<Record<string, string>>;
     }
   | {
       readonly kind: "source-control-media";
@@ -934,6 +952,17 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = `${input.resource.themeId}-background`;
       break;
     }
+    case "environment-widget": {
+      // Like theme backgrounds: every client that subscribes is sent the published widgets.
+      claims = {
+        version: 1,
+        kind: "environment-widget",
+        widgetId: input.resource.widgetId,
+        expiresAt,
+      };
+      fileName = `${input.resource.widgetId}.html`;
+      break;
+    }
     case "native-app-icon": {
       claims = {
         version: 1,
@@ -1118,6 +1147,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       Effect.orElseSucceed(() => null),
     );
     return file ? ({ kind: "file", path: background.path, file } satisfies ResolvedAsset) : null;
+  }
+
+  if (claims.kind === "environment-widget") {
+    const config = yield* ServerConfig.ServerConfig;
+    const widget = readEnvironmentWidgetFile(config.environmentWidgetsDir, claims.widgetId);
+    if (widget._tag !== "Published") return null;
+    return {
+      kind: "bytes",
+      bytes: new TextEncoder().encode(widget.html),
+      mimeType: "text/html; charset=utf-8",
+      headers: ENVIRONMENT_WIDGET_HEADERS,
+    } satisfies ResolvedAsset;
   }
 
   if (claims.kind === "native-app-icon") {

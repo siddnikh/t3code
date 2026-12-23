@@ -21,6 +21,7 @@
     "./browserProfile": "./src/browserProfile.ts",
     "./canonicalDigest": "./src/canonicalDigest.ts",
     "./chatAttachment": "./src/chatAttachment.ts",
+    "./chatWidget": "./src/chatWidget.ts",
     "./checkpointDiff": "./src/checkpointDiff.ts",
     "./clientRpcPermissions": "./src/clientRpcPermissions.ts",
     "./composerContext": "./src/composerContext.ts",

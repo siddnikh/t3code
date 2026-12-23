@@ -57,6 +57,7 @@ export interface ServerConfigSubscriptionOptions {
   readonly keybindingsOverridesOnly?: boolean;
   readonly sparseSettings?: boolean;
   readonly environmentThemes?: boolean | ((target: ConnectionTarget) => boolean);
+  readonly environmentWidgets?: boolean | ((target: ConnectionTarget) => boolean);
   readonly usageLimitSources?: boolean;
   readonly hostPressure?: boolean;
   readonly usageLimitsCommand?: boolean;
@@ -187,6 +188,7 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
       // Pressure is live-only.
       const {
         environmentThemes: _themes,
+        environmentWidgets: _widgets,
         usageLimitSources: _sources,
         lastEventLoopStall: _stall,
         hostPressure: _pressure,
@@ -260,6 +262,10 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
       typeof subscription.environmentThemes === "function"
         ? subscription.environmentThemes(supervisor.target)
         : subscription.environmentThemes === true;
+    const environmentWidgets =
+      typeof subscription.environmentWidgets === "function"
+        ? subscription.environmentWidgets(supervisor.target)
+        : subscription.environmentWidgets === true;
     const configUpdates = subscribe(WS_METHODS.subscribeServerConfig, {
       ...(subscription.omitKeybindings === true ? { omitKeybindings: true } : {}),
       ...(keybindingsOverridesOnly
@@ -275,6 +281,7 @@ export const makeEnvironmentServerConfigState = Effect.fn("EnvironmentServerConf
           }
         : {}),
       ...(environmentThemes ? { environmentThemes: true } : {}),
+      ...(environmentWidgets ? { environmentWidgets: true } : {}),
       ...(subscription.usageLimitSources === true ? { usageLimitSources: true } : {}),
       ...(subscription.hostPressure === true ? { hostPressure: true } : {}),
       ...(subscription.usageLimitsCommand === true ? { usageLimitsCommand: true } : {}),

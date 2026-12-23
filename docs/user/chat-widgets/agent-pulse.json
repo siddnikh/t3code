@@ -1,0 +1,22 @@
+{
+  "name": "Agent pulse",
+  "view": [
+    {
+      "type": "row",
+      "children": [
+        { "type": "stat", "value": "{activity.running}", "label": "Running" },
+        { "type": "stat", "value": "{activity.waiting}", "label": "Waiting" }
+      ]
+    },
+    { "type": "divider" },
+    {
+      "type": "row",
+      "children": [
+        { "type": "dot" },
+        { "type": "text", "text": "{thread.title}", "fallback": "No thread open", "grow": true },
+        { "type": "text", "text": "{thread.status}", "tone": "muted" },
+        { "type": "elapsed" }
+      ]
+    }
+  ]
+}

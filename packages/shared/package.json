@@ -65,6 +65,7 @@
     "./toolOutput": "./src/toolOutput.ts",
     "./appLinks": "./src/appLinks.ts",
     "./htmlRender": "./src/htmlRender.ts",
+    "./chatWidgetDocument": "./src/chatWidgetDocument.ts",
     "./favicon": "./src/favicon.ts",
     "./Struct": "./src/Struct.ts",
     "./serverSettings": "./src/serverSettings.ts",

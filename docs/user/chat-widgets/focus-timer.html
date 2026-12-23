@@ -1,0 +1,138 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="t3-widget" content='{"name":"Focus timer","height":168,"interactive":true}' />
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    padding: 12px;
+    color: var(--foreground, CanvasText);
+    font:
+      13px/1.4 system-ui,
+      sans-serif;
+    text-align: center;
+  }
+  #phase {
+    color: var(--muted-foreground, GrayText);
+  }
+  #time {
+    font-size: 36px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  #track {
+    height: 4px;
+    margin: 4px 0 12px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--border, GrayText);
+  }
+  #fill {
+    width: 100%;
+    height: 100%;
+    background: var(--primary, CanvasText);
+    transform-origin: left;
+  }
+  button {
+    min-width: 72px;
+    padding: 5px 12px;
+    border: 1px solid var(--border, GrayText);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  #toggle {
+    border-color: var(--primary, CanvasText);
+    background: var(--primary, CanvasText);
+    color: var(--primary-foreground, Canvas);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--primary, CanvasText);
+    outline-offset: 2px;
+  }
+</style>
+<body>
+  <div id="phase">Focus</div>
+  <div id="time" role="timer">25:00</div>
+  <div id="track"><div id="fill"></div></div>
+  <button id="toggle" type="button">Start</button>
+  <button id="reset" type="button">Reset</button>
+  <script>
+    const phases = { Focus: 25 * 60000, Break: 5 * 60000 };
+    let phase = "Focus";
+    let remaining = phases[phase];
+    let running = false;
+    let deadline = 0;
+    let interval;
+
+    const byId = (id) => document.getElementById(id);
+
+    function render() {
+      const seconds = Math.ceil(remaining / 1000);
+      const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+      byId("time").textContent = `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+      byId("phase").textContent = phase;
+      byId("fill").style.transform = `scaleX(${remaining / phases[phase]})`;
+      byId("toggle").textContent = running ? "Pause" : "Start";
+    }
+
+    function tick() {
+      remaining = Math.max(0, deadline - Date.now());
+      if (remaining === 0) {
+        phase = phase === "Focus" ? "Break" : "Focus";
+        remaining = phases[phase];
+        running = false;
+        stop();
+      }
+      render();
+    }
+
+    function stop() {
+      clearInterval(interval);
+      interval = undefined;
+    }
+
+    function start() {
+      stop();
+      deadline = Date.now() + remaining;
+      interval = setInterval(tick, 1000);
+    }
+
+    function pause() {
+      if (interval === undefined) return;
+      remaining = Math.max(0, deadline - Date.now());
+      stop();
+    }
+
+    byId("toggle").addEventListener("click", () => {
+      if (running) pause();
+      running = !running;
+      if (running) start();
+      render();
+    });
+
+    byId("reset").addEventListener("click", () => {
+      stop();
+      running = false;
+      remaining = phases[phase];
+      render();
+    });
+
+    // Timers are held while the widget is hidden, so catch up as soon as it shows again.
+    t3widget.onVisibility((visible) => {
+      if (visible && running) tick();
+    });
+
+    t3widget.onSnapshot(({ appearance, palette }) => {
+      const root = document.documentElement.style;
+      document.body.style.colorScheme = appearance;
+      for (const [name, value] of Object.entries(palette)) root.setProperty(`--${name}`, value);
+    });
+
+    render();
+  </script>
+</body>

@@ -20,12 +20,13 @@ export interface ServerConfigProjection {
 }
 
 /**
- * Published themes, usage-limit sources and host pressure are current machine
+ * Published themes and widgets, usage-limit sources and host pressure are current machine
  * state, so a cache could restore a set the machine no longer reports.
  */
 export function withoutEnvironmentThemes(config: ServerConfig): ServerConfig {
   if (
     config.environmentThemes === undefined &&
+    config.environmentWidgets === undefined &&
     config.usageLimitSources === undefined &&
     config.hostPressure === undefined
   ) {
@@ -33,6 +34,7 @@ export function withoutEnvironmentThemes(config: ServerConfig): ServerConfig {
   }
   const {
     environmentThemes: _themes,
+    environmentWidgets: _widgets,
     usageLimitSources: _sources,
     hostPressure: _pressure,
     ...rest
@@ -217,10 +219,13 @@ export function applyServerConfigProjection(
   const event = expandServerConfigStreamEvent(rawEvent, Option.getOrUndefined(current)?.config);
   switch (event.type) {
     case "snapshot": {
-      // Wire snapshots never contain published themes. Keep the previous set
-      // until the server sends its authoritative theme event.
+      // Wire snapshots never contain published themes or widgets. Keep the previous
+      // sets until the server sends its authoritative events.
       const carriedThemes = Option.isSome(current)
         ? current.value.config.environmentThemes
+        : undefined;
+      const carriedWidgets = Option.isSome(current)
+        ? current.value.config.environmentWidgets
         : undefined;
       const carriedSources = Option.isSome(current)
         ? current.value.config.usageLimitSources
@@ -238,6 +243,7 @@ export function applyServerConfigProjection(
           event.config.providers,
         ),
         ...(carriedThemes === undefined ? {} : { environmentThemes: carriedThemes }),
+        ...(carriedWidgets === undefined ? {} : { environmentWidgets: carriedWidgets }),
         ...(carriedSources === undefined ? {} : { usageLimitSources: carriedSources }),
         ...(carriedPressure === undefined ? {} : { hostPressure: carriedPressure }),
       };
@@ -301,6 +307,19 @@ export function applyServerConfigProjection(
           ...projection.config,
           // Kept when empty: undefined means the theme event has not arrived yet.
           environmentThemes: event.payload.themes,
+        },
+        latestEvent: event,
+        source: "live",
+      }));
+    case "environmentWidgetsUpdated":
+      return Option.map(current, (projection) => ({
+        config: {
+          ...projection.config,
+          // Kept when empty: undefined means the widget event has not arrived yet.
+          environmentWidgets: reuseUnchanged(
+            projection.config.environmentWidgets,
+            event.payload.widgets,
+          ),
         },
         latestEvent: event,
         source: "live",
