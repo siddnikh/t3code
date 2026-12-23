@@ -42,6 +42,8 @@ import { environmentCatalog } from "./connection/catalog";
 import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { startThemeBackground } from "./themeBackground";
+import { setThemeCssStill } from "./themeCss";
+import { getThemeMotion, subscribeThemeMotion } from "./themeMotion";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -139,9 +141,16 @@ function startClientAppearance(): void {
       });
     }
   };
+  const applyThemeMotion = () => {
+    const motion = getThemeMotion();
+    root.dataset.themeMotion = motion;
+    setThemeCssStill(motion === "still");
+  };
   subscribeClientSettings(apply);
+  subscribeThemeMotion(applyThemeMotion);
   subscribeLocalStorageKey(TYPOGRAPHY_ADVANCED_STORAGE_KEY, apply);
   apply();
+  applyThemeMotion();
 }
 
 function readOpenThreadRef(router: AppRouter): ScopedThreadRef | null {

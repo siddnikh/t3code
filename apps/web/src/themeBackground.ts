@@ -1,13 +1,19 @@
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ThemeBackgroundVariant } from "@t3tools/contracts/server";
 
+import {
+  getClientSettingsHydrationStatusSnapshot,
+  subscribeClientSettingsHydration,
+} from "./hooks/useSettings";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";
 import { localEnvironmentIdAtom } from "./state/primaryEnvironment";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 import { environmentSession } from "./state/session";
 import { getCustomThemes } from "./themePalette";
+import { getThemeMotion, REDUCED_MOTION_QUERY, subscribeThemeMotion } from "./themeMotion";
 
 const THEME_BACKGROUND_VARIABLE = "--theme-background-image";
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
@@ -15,6 +21,8 @@ const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 // The editor's draft preview replaces the root's theme id, so retries track this instead.
 let appliedThemeId: string | undefined;
 let shownKey: string | null = null;
+// Whose image is on screen or loading, so another variant of it can replace it in place.
+let shownThemeKey: string | null = null;
 let loading: AbortController | null = null;
 let objectUrl: string | null = null;
 
@@ -29,13 +37,20 @@ function show(nextUrl: string | null): void {
 async function loadBackground(
   environmentId: EnvironmentId,
   themeId: string,
+  variant: ThemeBackgroundVariant | undefined,
   signal: AbortSignal,
 ): Promise<string | null> {
   const minted = await executeAtomQuery(
     appAtomRegistry,
     assetEnvironment.createUrl({
       environmentId,
-      input: { resource: { _tag: "environment-theme-background", themeId } },
+      input: {
+        resource: {
+          _tag: "environment-theme-background",
+          themeId,
+          ...(variant === undefined ? {} : { variant }),
+        },
+      },
     }),
     { label: "theme background", reportFailure: false, refresh: true, signal },
   );
@@ -51,6 +66,32 @@ async function loadBackground(
   return image.type.startsWith("image/") ? URL.createObjectURL(image) : null;
 }
 
+/** The published file to show at the current motion level, or nothing yet. */
+function chooseBackground(themeId: string) {
+  // A saved theme wins its id over a published one, so the published image is not its.
+  if (getCustomThemes().some((theme) => theme.id === themeId)) return null;
+  const theme = appAtomRegistry
+    .get(themeServerEnvironmentThemesAtom)
+    ?.find((candidate) => candidate.id === themeId);
+  if (!theme) return null;
+  // Fetching before the saved level is read could download a file that is then not wanted.
+  if (
+    (theme.backgroundStill ?? theme.backgroundLively) !== undefined &&
+    getClientSettingsHydrationStatusSnapshot() === "pending" &&
+    !window.matchMedia?.(REDUCED_MOTION_QUERY).matches
+  ) {
+    return null;
+  }
+  const motion = getThemeMotion();
+  if (motion === "still" && theme.backgroundStill !== undefined) {
+    return { variant: "still" as const, revision: theme.backgroundStill };
+  }
+  if (motion === "lively" && theme.backgroundLively !== undefined) {
+    return { variant: "lively" as const, revision: theme.backgroundLively };
+  }
+  return theme.background === undefined ? null : { variant: undefined, revision: theme.background };
+}
+
 /**
  * Sets `--theme-background-image` to the image published beside `themeId`, or clears it.
  * The image is copied into a blob URL once per revision, so the signed URL may expire.
@@ -59,23 +100,19 @@ export function applyThemeBackground(themeId: string | undefined): void {
   if (typeof document === "undefined") return;
   appliedThemeId = themeId;
   const environmentId = appAtomRegistry.get(localEnvironmentIdAtom);
-  // A saved theme wins its id over a published one, so the published image is not its.
-  const revision =
-    themeId === undefined || getCustomThemes().some((theme) => theme.id === themeId)
-      ? undefined
-      : appAtomRegistry.get(themeServerEnvironmentThemesAtom)?.find((theme) => theme.id === themeId)
-          ?.background;
+  const chosen = themeId === undefined ? null : chooseBackground(themeId);
+  const themeKey =
+    environmentId === null || chosen === null ? null : JSON.stringify([environmentId, themeId]);
   const key =
-    environmentId === null || themeId === undefined || revision === undefined
-      ? null
-      : JSON.stringify([environmentId, themeId, revision]);
+    themeKey === null ? null : JSON.stringify([themeKey, chosen?.variant, chosen?.revision]);
   if (key === shownKey) return;
   shownKey = key;
   loading?.abort();
   loading = null;
   // The previous image must not show under the next theme while it loads.
-  show(null);
-  if (environmentId === null || themeId === undefined || key === null) return;
+  if (themeKey === null || themeKey !== shownThemeKey) show(null);
+  shownThemeKey = themeKey;
+  if (environmentId === null || themeId === undefined || chosen === null) return;
   const controller = new AbortController();
   loading = controller;
   let retries = 0;
@@ -93,7 +130,7 @@ export function applyThemeBackground(themeId: string | undefined): void {
     shownKey = null;
   };
   const load = () => {
-    loadBackground(environmentId, themeId, controller.signal).then((url) => {
+    loadBackground(environmentId, themeId, chosen.variant, controller.signal).then((url) => {
       if (controller.signal.aborted) {
         if (url !== null) URL.revokeObjectURL(url);
         return;
@@ -115,13 +152,18 @@ export function applyThemeBackground(themeId: string | undefined): void {
 export function startThemeBackground(): () => void {
   const reapply = () => applyThemeBackground(appliedThemeId);
   const unsubscribe = subscribeAtomChanges(themeServerEnvironmentThemesAtom, reapply);
+  const unsubscribeMotion = subscribeThemeMotion(reapply);
+  const unsubscribeHydration = subscribeClientSettingsHydration(reapply);
   window.addEventListener("online", reapply);
   return () => {
     unsubscribe();
+    unsubscribeMotion();
+    unsubscribeHydration();
     window.removeEventListener("online", reapply);
     loading?.abort();
     loading = null;
     shownKey = null;
+    shownThemeKey = null;
     show(null);
   };
 }

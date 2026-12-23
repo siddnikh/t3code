@@ -1160,11 +1160,18 @@ const environmentThemeFields = {
 export const EnvironmentThemeFile = Schema.Struct(environmentThemeFields);
 export type EnvironmentThemeFile = typeof EnvironmentThemeFile.Type;
 
+/** A theme background published beside the calm one, as `<id>.<variant>.<extension>`. */
+export const ThemeBackgroundVariant = Schema.Literals(["still", "lively"]);
+export type ThemeBackgroundVariant = typeof ThemeBackgroundVariant.Type;
+
 export const EnvironmentTheme = Schema.Struct({
   id: EnvironmentThemeId,
   ...environmentThemeFields,
   /** Revision of the image file published beside the theme; absent without one. */
   background: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  /** Revisions of the `<id>.still` and `<id>.lively` backgrounds, when published. */
+  backgroundStill: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
+  backgroundLively: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
   /** Revision of the picker screenshot published beside the theme; absent without one. */
   preview: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(64))),
 });

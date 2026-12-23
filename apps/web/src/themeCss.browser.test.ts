@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { applyThemeCss } from "./themeCss";
+import { applyThemeCss, setThemeCssStill } from "./themeCss";
 
 it("applies theme CSS and drops every rule that would load a remote file", () => {
   const probe = document.createElement("div");
@@ -88,4 +88,31 @@ it("applies theme CSS and drops every rule that would load a remote file", () =>
 
   applyThemeCss(undefined);
   expect(getComputedStyle(probe).color).not.toBe("rgb(1, 2, 3)");
+});
+
+it("drops the theme's keyframes while held still, and brings them back", () => {
+  using _css = {
+    [Symbol.dispose]: () => {
+      setThemeCssStill(false);
+      applyThemeCss(undefined);
+    },
+  };
+  const keyframes = () =>
+    document.adoptedStyleSheets
+      .flatMap((sheet) => Array.from(sheet.cssRules, (rule) => rule.cssText))
+      .join("\n")
+      .match(/@keyframes [a-z-]+/g) ?? [];
+
+  applyThemeCss(`
+    @keyframes theme-bob { to { opacity: 0.5; } }
+    @media (min-width: 0px) { @keyframes theme-spin { to { rotate: 1turn; } } }
+    body { color: inherit; }
+  `);
+  expect(keyframes()).toEqual(["@keyframes theme-bob", "@keyframes theme-spin"]);
+  setThemeCssStill(true);
+  expect(keyframes()).toEqual([]);
+  applyThemeCss(`@keyframes theme-next { to { opacity: 0; } }`);
+  expect(keyframes()).toEqual([]);
+  setThemeCssStill(false);
+  expect(keyframes()).toEqual(["@keyframes theme-next"]);
 });

@@ -27,6 +27,7 @@ import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings"
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ThemeGallery } from "./ThemeGallery";
+import { ThemeMotionSection } from "./ThemeMotionSection";
 import { ThemeLibrary } from "./ThemeSettings";
 import {
   SettingResetButton,
@@ -159,6 +160,7 @@ export function AppearanceSettingsPanel() {
   return (
     <SettingsPageContainer>
       <ThemeGallery />
+      <ThemeMotionSection />
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
         <div id={searchableSetting("theme").id}>
           <ThemeLibrary

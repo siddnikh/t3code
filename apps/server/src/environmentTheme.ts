@@ -9,6 +9,7 @@ import {
   EnvironmentThemeId,
   environmentThemeFileHasColors,
   THEME_CSS_MAX_LENGTH,
+  type ThemeBackgroundVariant,
 } from "@t3tools/contracts/server";
 import type { DefaultAppearancePreference, ServerSettingsError } from "@t3tools/contracts/settings";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
@@ -243,15 +244,29 @@ export const readThemeFileGuarded = (
 };
 
 /**
- * The background image published beside `themeId`, if any. Symlinks and oversized files are
- * skipped. `entries` lets a directory scan skip lookups for names it did not list.
+ * The background image published beside `themeId`, if any: the `variant` one when asked for and
+ * published, else the calm one. Symlinks and oversized files are skipped. `entries` lets a
+ * directory scan skip lookups for names it did not list.
  */
 export function findThemeBackground(
   themesDir: string,
   themeId: string,
   entries?: ReadonlySet<string>,
+  variant?: ThemeBackgroundVariant,
 ): ThemeImage | null {
-  return findThemeImage(themesDir, themeId, entries);
+  return (
+    (variant ? findThemeBackgroundVariant(themesDir, themeId, variant, entries) : null) ??
+    findThemeImage(themesDir, themeId, entries)
+  );
+}
+
+function findThemeBackgroundVariant(
+  themesDir: string,
+  themeId: string,
+  variant: ThemeBackgroundVariant,
+  entries: ReadonlySet<string> | undefined,
+): ThemeImage | null {
+  return findThemeImage(themesDir, `${themeId}.${variant}`, entries);
 }
 
 /** The picker screenshot, `<id>.preview.<extension>`, under the same rules as a background. */
@@ -360,11 +375,15 @@ export const readPublishedThemes = Effect.fn(function* (
     }
 
     const background = findThemeBackground(themesDir, id, entryNames);
+    const still = findThemeBackgroundVariant(themesDir, id, "still", entryNames);
+    const lively = findThemeBackgroundVariant(themesDir, id, "lively", entryNames);
     const preview = findThemePreview(themesDir, id, entryNames);
     themes.push({
       id,
       ...file,
       ...(background ? { background: background.revision } : {}),
+      ...(still ? { backgroundStill: still.revision } : {}),
+      ...(lively ? { backgroundLively: lively.revision } : {}),
       ...(preview ? { preview: preview.revision } : {}),
     });
   }

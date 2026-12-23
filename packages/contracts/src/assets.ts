@@ -10,7 +10,7 @@ import {
 import { ProjectFaviconPath } from "./project.ts";
 import { ToolActivityNativeAppReference } from "./providerRuntime.ts";
 import { EnvironmentWidgetId } from "./chatWidget.ts";
-import { EnvironmentThemeId } from "./server.ts";
+import { EnvironmentThemeId, ThemeBackgroundVariant } from "./server.ts";
 
 const ASSET_PATH_MAX_LENGTH = 4096;
 
@@ -73,6 +73,8 @@ export const AssetResource = Schema.Union([
   // names the change request's repository, which can differ from the checkout at `cwd`.
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
+    /** Serves the calm background when the theme has no such file. */
+    variant: Schema.optional(ThemeBackgroundVariant),
   }),
   Schema.TaggedStruct("environment-theme-preview", {
     themeId: EnvironmentThemeId,

@@ -295,6 +295,37 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  it.effect("serves the asked-for background variant, or the calm one without it", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { environmentThemesDir } = yield* ServerConfig.ServerConfig;
+      yield* fs.makeDirectory(environmentThemesDir, { recursive: true });
+      for (const name of ["frieren.png", "frieren.webp", "frieren.still.webp"]) {
+        yield* fs.writeFile(`${environmentThemesDir}/${name}`, screenshotPng);
+      }
+      const resolveVariant = Effect.fn(function* (variant: "still" | "lively") {
+        const result = yield* issueAssetUrl({
+          resource: { _tag: "environment-theme-background", themeId: "frieren", variant },
+        });
+        const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+        const separator = suffix.indexOf("/");
+        return resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1));
+      });
+      const still = yield* resolveVariant("still");
+      const lively = yield* resolveVariant("lively");
+      const served = (name: string) =>
+        Effect.map(fs.realPath(`${environmentThemesDir}/${name}`), (path) => ({
+          kind: "file",
+          path,
+        }));
+      expect(yield* still).toMatchObject(yield* served("frieren.still.webp"));
+      expect(yield* lively).toMatchObject(yield* served("frieren.webp"));
+
+      yield* fs.remove(`${environmentThemesDir}/frieren.webp`);
+      expect(yield* lively).toMatchObject(yield* served("frieren.png"));
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("serves a theme's preview screenshot apart from its background", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

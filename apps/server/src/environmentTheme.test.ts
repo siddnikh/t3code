@@ -181,6 +181,26 @@ describe("environment theme", () => {
     ),
   );
 
+  it.effect("publishes a revision for each background variant beside a theme", () =>
+    withEnvironmentThemes(
+      {
+        "nightfall.json": encodeThemeFile(NIGHTFALL_THEME),
+        "nightfall.webp": "calm",
+        "nightfall.still.webp": "still!",
+        "shared-light.json": encodeThemeFile(SHARED_THEME),
+        "shared-light.webp": "calm",
+      },
+      Effect.gen(function* () {
+        const [nightfall, shared] = yield* currentThemes;
+        assert.isDefined(nightfall?.backgroundStill);
+        assert.notStrictEqual(nightfall?.backgroundStill, nightfall?.background);
+        assert.isUndefined(nightfall?.backgroundLively);
+        assert.isUndefined(shared?.backgroundStill);
+        assert.isUndefined(shared?.backgroundLively);
+      }),
+    ),
+  );
+
   it.effect("skips invalid files while keeping valid ones", () =>
     withEnvironmentThemes(
       {

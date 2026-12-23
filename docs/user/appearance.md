@@ -32,6 +32,8 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
 
+**Settings → Appearance → Theme motion** (web and desktop) has three levels: **Still**, **Calm** (the default), and **Lively**. It picks a theme's [background](#background-image) and, at **Still**, stops the animations in the theme's CSS. Reduced motion in your operating system counts as **Still**.
+
 ## Theme gallery
 
 On web and desktop, **Settings → Appearance** shows a gallery of screenshot cards above the other theme options. Click a card to choose what to do with it:
@@ -106,3 +108,5 @@ Place a JPEG, PNG, or WebP file (up to 16 MB) next to a published theme file wit
 ```
 
 Delete the image file to remove it.
+
+A theme can add a background for the other [motion levels](#motion): `nightfall.still.webp` and `nightfall.lively.webp` beside `nightfall.webp`, which stays the one for **Calm**. A level without its own file shows the Calm one. Theme CSS can also react to the level with `:root[data-theme-motion="still"]`, `"calm"`, or `"lively"`.
