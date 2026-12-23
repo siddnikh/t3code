@@ -137,7 +137,7 @@ def page(mode):
     head = "New thread" if empty else "Rework the session reconnect backoff"
     comp = composer(menu, "" if mode != "typing" else "Now add a metric for how many retries each client makes")
     if empty:
-        overlay = f'<div data-chat-composer-overlay="true" class="pointer-events-none absolute inset-0 z-20 flex flex-col" style="justify-content:center"><div class="chat-composer-lane w-full"><div style="text-align:center;font-size:20px;margin-bottom:20px">What should we build in sample-app?</div>{comp}</div></div>'
+        overlay = f'<div data-chat-composer-overlay="true" class="pointer-events-none absolute inset-0 z-20 flex flex-col" style="justify-content:center"><div class="chat-composer-lane w-full"><h1 class="w-full text-center font-normal" style="font-size:20px;margin-bottom:20px">What should we build in sample-app?</h1>{comp}</div></div>'
     else:
         overlay = f'<div data-chat-composer-overlay="true" class="pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5"><div class="chat-composer-lane w-full">{comp}<div style="height:20px"></div></div></div>'
     tip = "" if mode != "menu" else '<div data-slot="tooltip-popup" class="relative flex rounded-md border bg-popover text-xs" style="position:fixed;right:20px;top:50px;z-index:90"><div class="min-w-0 px-2 py-1">Open the diff for this thread</div></div>'

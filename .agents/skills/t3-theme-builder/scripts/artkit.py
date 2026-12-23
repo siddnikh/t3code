@@ -19,31 +19,13 @@ def canvas(width=288, height=180, colour="#000000"):
     return np.tile(rgb(colour), (height, width, 1))
 
 
-def load_cells(path, cols, rows):
-    """Sample the centre of each cell of an image already drawn on a cols x rows grid.
-    For an image that is not on a grid, resize it yourself and judge the result by eye."""
-    image = np.array(Image.open(path).convert("RGB"))
-    ys = ((np.arange(rows) + 0.5) * image.shape[0] / rows).astype(int)
-    xs = ((np.arange(cols) + 0.5) * image.shape[1] / cols).astype(int)
-    return image[np.ix_(ys, xs)].copy()
-
-
-def main_colours(cells, count=6):
-    quantised = Image.fromarray(cells).quantize(count)
+def main_colours(path, count=6):
+    """The reference's main colours, to take as inspiration. There is deliberately no helper that
+    brings its pixels onto the canvas."""
+    quantised = Image.open(path).convert("RGB").quantize(count)
     palette = quantised.getpalette()
-    ranked = sorted(quantised.getcolors(), reverse=True)
+    ranked = sorted(quantised.getcolors(1 << 24), reverse=True)
     return ["#%02x%02x%02x" % tuple(palette[i * 3 : i * 3 + 3]) for _, i in ranked]
-
-
-def paste(c, x, y, cells, mask=None):
-    """Top-left paste, clipped to the canvas. mask is a boolean array of the same height and width."""
-    h, w = cells.shape[:2]
-    y0, x0, y1, x1 = max(y, 0), max(x, 0), min(y + h, c.shape[0]), min(x + w, c.shape[1])
-    if y1 <= y0 or x1 <= x0:
-        return
-    part = cells[y0 - y : y1 - y, x0 - x : x1 - x]
-    keep = np.ones(part.shape[:2], bool) if mask is None else mask[y0 - y : y1 - y, x0 - x : x1 - x]
-    c[y0:y1, x0:x1][keep] = part[keep]
 
 
 def put(c, x, y, colour):

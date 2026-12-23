@@ -52,11 +52,9 @@
     "height": 180,
     "grid": "rgb(0 0 0 / 30%)",
     "pixelated": true,
-    "protect": [[216, 90, 48, 60]]
+    "heroes": [[46, 3, 40, 31]]
   },
   "edge": "#46619a",
-  "columnRem": 42,
-  "minMargin": 260,
   "extraCss": "extra.css",
   "contrast": [["link", "#ffc683", "#101a2e"]]
 }

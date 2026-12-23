@@ -34,7 +34,7 @@ Other class names change between releases.
 
 - `[data-workspace-area="conversation"]` the chat area behind messages: where the art goes
 - `[data-chat-header]`, `[data-slot="sidebar-inner"]`, `[data-thread-item]`
-- `[data-timeline-row-kind]`, `[data-user-message-bubble]`, `.chat-markdown`, `.chat-markdown-codeblock`
+- `[data-timeline-row-kind]`, `[data-message-role]`, `[data-user-message-bubble]`, `.chat-markdown`, `.chat-markdown-codeblock`
 - `[data-chat-composer-form]`, `[data-slot="composer-host"]`, `.composer-tiptap`
 - `[data-settings-page-scroll]`, `[data-thread-details-card]`, `[data-thread-terminal-drawer]`
 - `[data-slot="button" | "input" | "switch" | "select-trigger" | "dialog-popup" | "popover-popup" | "menu-popup" | "tooltip-popup"]`
@@ -45,16 +45,14 @@ The app's own rules can be more specific than yours. Add `!important` when a rul
 
 `assets/backdrop.css` is filled in by `build_theme.py`. What it does and why:
 
-- **Solid message column.** An opaque stripe as wide as the chat column, so nothing ever moves behind text. It follows the column when a side panel shifts it. It is drawn with a hard-stop `linear-gradient`, which is a flat fill, not a blend.
-- **Narrow windows.** When the margins would be too thin to show anything but slivers, the stripe takes the whole area.
+- **No panel.** The art is the background of the conversation area with nothing between it and the chat.
+- **Solid text boxes that take no room.** Each message, work-log row, message footer and the new-thread heading is only as wide as its content, with its background spread by `box-shadow`. Padding, margins, width limits and font changes are not allowed. Assistant messages and the heading (`[data-message-role="assistant"] > *`, `[data-chat-composer-overlay] h1`) get a ring all round. Activity rows and the time under a bubble (`[data-timeline-row-kind]:not([data-timeline-row-kind="message"]) > *`, `[data-user-message-bubble] ~ *`) are packed tight, so their shadows spread sideways only; a ring there collides with the neighbour.
 - **One image pixel per cell, scaled by CSS** with `image-rendering: pixelated`. The art file stays tiny. Cell size is snapped to whole device pixels so cells do not shimmer.
 - **Grid lines drawn by CSS**, not baked into the image, so they stay one pixel at every size.
-- **Pinned to the bottom right** with `background-attachment: fixed`, so the picture does not jump as panels open.
-- **New thread:** no text to protect, so the whole picture shows and the heading sits on a solid plate.
+- **Centred on the chat column, hung from the top** of the conversation area, so the middle of the canvas is the middle of the chat at every window size, and the sides are the sides.
 - **Solid composer:** it floats over text and art.
-- **Composer fade:** rows fade out behind the floating composer so text never overlaps art there.
 
-`columnRem` in the spec narrows the default 46rem column (42 is a good start) so more art shows. The chat column width follows the user's chat-width setting. With Wide or Full chat width, or a diff panel open, little or no art shows.
+The chat column width follows the user's chat-width setting; a theme never changes it. With Wide or Full chat width, less art shows.
 
 ## Animation and memory
 
@@ -66,13 +64,14 @@ The app's own rules can be more specific than yours. Add `!important` when a rul
 
 ## Mock screenshots
 
-`mock.py` builds a static page with the app's own compiled stylesheet and the real data attributes, then screenshots it in headless Chromium. It catches layout, colour and contrast problems. It is not the app: component structure drifts between releases, app fonts may not load, Retina and video-like motion are not judged. Say so when reporting. The stylesheet comes from `find_app_css.py`, which reads an installed desktop app or a built T3 Code checkout.
+`mock.py` builds a static page with the app's own compiled stylesheet and the real data attributes, then screenshots it in headless Chromium. It checks that the layout matches the unthemed app, what shows in the middle, contrast and motion. It is not the app: component structure drifts between releases, app fonts may not load, Retina and video-like motion are not judged. Say so when reporting. The stylesheet comes from `find_app_css.py`, which reads an installed desktop app or a built T3 Code checkout.
 
 ## Lessons that keep coming back
 
 - Raw source colours are usually too saturated for large surfaces. Use deeper shades of the same hue.
-- Elements placed in the middle of the canvas are never seen: the chat column covers them.
-- A face that looks fine at 1440 can be cut in half at 1280. Read the cover report.
-- Without a solid column, even slow motion behind text is tiring.
+- A character in the middle is either hidden by the chat or fights it. Scenery there, characters at the sides.
+- A column panel, even a see-through one, turns a theme into two side strips. Box the messages, nothing else.
+- Padding on a box or a reserved strip takes room from the chat. Paint with shadows.
+- Bright specks behind uncovered text fail contrast. Box the text before dimming the art.
 - Syntax colours need their own contrast check against the code background.
 - Old image files with another extension can shadow the new one; `install.py` warns and moves them aside.

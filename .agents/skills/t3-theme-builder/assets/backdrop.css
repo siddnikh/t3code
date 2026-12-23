@@ -14,7 +14,6 @@ __SEL__ {
 }
 __SEL__ {
   --th-cell: calc(var(--th-w) / __W__);
-  --th-art: var(--theme-background-image, none) 100% 100% / var(--th-w) auto no-repeat fixed;
 }
 [data-workspace-area="conversation"] {
   image-rendering: __RENDERING__;
@@ -29,37 +28,43 @@ __SEL__ {
 [data-settings-page-scroll] {
   background: __CANVAS__ !important;
 }
-/* Top first: the solid reading column, the grid, the art. With less than __MARGIN__px of margin in
-   total, the column takes the whole width. */
+/* The art is centred on the chat column and hangs from the top, so the middle of the canvas is the
+   middle of the chat at every window size. Nothing is laid between it and the chat: no panel. */
 [data-workspace-area="conversation"] {
-  --th-col: calc(var(--chat-content-max-width, 46rem) + 3rem);
-  --th-slab: max(var(--th-col), min(100%, calc((var(--th-col) + __MARGIN__px - 100%) * 9999)));
-  --th-mid: calc(50% + (var(--chat-lane-inset-start, 0px) - var(--chat-lane-inset-end, 0px)) / 2);
+  --th-x: calc(50% + (var(--chat-lane-inset-start, 0px) - var(--chat-lane-inset-end, 0px)) / 2);
   background:
-    linear-gradient(
-        90deg,
-        __EDGE__ 0 1px,
-        __CANVAS__ 1px calc(100% - 1px),
-        __EDGE__ calc(100% - 1px)
-      )
-      var(--th-mid) 0 / var(--th-slab) 100% no-repeat,
-    __GRID__var(--th-art),
+    __GRID__var(--theme-background-image, none) var(--th-x) 0 / var(--th-w) auto no-repeat,
     __CANVAS__ !important;
 }
-/* A new thread has only a heading, which sits on its own solid plate. */
-[data-workspace-area="conversation"]:not(:has([data-timeline-row-kind])) {
-  background:
-    __PLATE__ var(--th-mid) 50% / min(720px, calc(100% - 32px)) 220px no-repeat,
-    __GRID__var(--th-art),
-    __CANVAS__ !important;
+/* Every piece of text gets its own simple, solid box, only as wide as it needs. The box is painted
+   with shadows, which take no room: a theme never adds padding, margins or narrows anything. */
+[data-message-role="assistant"] > *,
+[data-chat-composer-overlay] h1,
+[data-chat-composer-overlay] h1 ~ p {
+  width: fit-content !important;
+  max-width: 100%;
+  background: __CANVAS__ !important;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 4px __CANVAS__,
+    0 0 0 5px __LINE__;
 }
-/* The composer floats over the scroller: fade rows out behind it. The mask only hides text. */
-[data-chat-canvas]:has(> [data-chat-composer-overlay]) .messages-timeline-scroll {
-  --th-bar: var(--app-scrollbar-width, 6px);
-  mask:
-    linear-gradient(#000 calc(100% - 68px), transparent calc(100% - 28px)) 0 0 /
-      calc(100% - var(--th-bar)) 100% no-repeat,
-    linear-gradient(#000, #000) 100% 0 / var(--th-bar) 100% no-repeat !important;
+/* Activity rows and the time under a bubble sit tight against their neighbours, so their boxes
+   grow sideways only: no outline, and nothing above or below. */
+[data-timeline-row-kind]:not([data-timeline-row-kind="message"]) > *,
+[data-user-message-bubble] ~ * {
+  width: fit-content !important;
+  max-width: 100%;
+  background: __CANVAS__ !important;
+  border-radius: 4px;
+  box-shadow:
+    -4px 0 0 __CANVAS__,
+    4px 0 0 __CANVAS__;
+}
+/* Keep centred text centred once its box is only as wide as the words. */
+[data-chat-composer-overlay] h1,
+[data-chat-composer-overlay] h1 ~ p {
+  margin-inline: auto !important;
 }
 /* The composer floats over text and art, so it must be solid. */
 [data-slot="composer-host"] {

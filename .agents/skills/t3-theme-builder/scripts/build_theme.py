@@ -2,7 +2,6 @@
 import argparse
 import json
 import pathlib
-import urllib.parse
 
 from themelib import ID_PATTERN, MAX_CSS, load_json
 
@@ -58,14 +57,10 @@ def backdrop(spec):
     grid_colour = art.get("grid")
     grid = ""
     if grid_colour:
-        grid = (f"linear-gradient(90deg, transparent calc(var(--th-cell) - 1px), {grid_colour} 0) "
-                "100% 100% / var(--th-cell) 100% fixed,\n    "
-                f"linear-gradient(transparent calc(var(--th-cell) - 1px), {grid_colour} 0) "
-                "100% 100% / 100% var(--th-cell) fixed,\n    ")
-    plate_svg = (f"<svg xmlns='http://www.w3.org/2000/svg' width='720' height='220' viewBox='0 0 720 220' "
-                 f"preserveAspectRatio='none'><rect x='1' y='1' width='718' height='218' rx='12' "
-                 f"fill='{palette['canvas']}' fill-opacity='.94' stroke='{edge}' stroke-width='2'/></svg>")
-    plate = f'url("data:image/svg+xml,{urllib.parse.quote(plate_svg)}")'
+        # Tiles as wide as the art and placed the same way, so lines fall exactly between cells.
+        line = f"transparent 0 calc(var(--th-cell) - 1px), {grid_colour} 0 var(--th-cell)"
+        grid = (f"repeating-linear-gradient(90deg, {line}) var(--th-x) 0 / var(--th-w) 100% no-repeat,\n    "
+                f"repeating-linear-gradient({line}) 0 0 / 100% 100%,\n    ")
     css = (ASSETS / "backdrop.css").read_text(encoding="utf-8")
     values = {
         # Three classes beat the app's own theme selectors.
@@ -73,14 +68,10 @@ def backdrop(spec):
         "__HALF_W__": str(width // 2), "__W__": str(width), "__H__": str(height),
         "__RATIO__": f"{100 * width / height:.3f}", "__RENDERING__": "pixelated" if art.get("pixelated", True) else "auto",
         "__SIDE__": palette["side"], "__SURFACE__": palette["surface"], "__ACCENT__": palette["accent"], "__CANVAS__": palette["canvas"], "__EDGE__": edge,
-        "__MARGIN__": str(spec.get("minMargin", 260)), "__GRID__": grid, "__PLATE__": plate,
+        "__LINE__": palette["line"], "__GRID__": grid,
     }
     for key, value in values.items():
         css = css.replace(key, value)
-    if spec.get("columnRem"):
-        # A narrower column shows more art. The person's Wide and Full chat widths still win.
-        css += (':root:not([data-chat-width="wide"]):not([data-chat-width="full"]) '
-                f'{{ --chat-content-max-width: {spec["columnRem"]}rem; }}\n')
     return css
 
 

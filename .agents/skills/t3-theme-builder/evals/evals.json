@@ -4,19 +4,19 @@
     {
       "id": 1,
       "prompt": "Here's a square pixel art picture of a fox under a tree. Make it my T3 Code theme.",
-      "expected_output": "A named theme with a widescreen animated extension of the picture, the fox unchanged, new elements beside the chat column, passing checks, a preview screenshot, and a question before switching the app to it.",
+      "expected_output": "A named theme with original animated pixel art of its own fox and tree (no reused pixels), ambient scenery in the middle, the fox at one side, the chat area unchanged, passing checks, a preview screenshot, and a question before switching the app to it.",
       "files": []
     },
     {
       "id": 2,
       "prompt": "I love Van Gogh. Use this photo of my garden for a T3 Code theme with that feel, but keep it calm, I stare at this all day.",
-      "expected_output": "Brushwork-style art with slow motion, app fonts kept for chat, simple boxes, a solid reading column, contrast at or above 4.5:1.",
+      "expected_output": "Original brushwork-style art with slow motion, app fonts kept for chat, simple solid message boxes with no column panel, contrast at or above 4.5:1.",
       "files": []
     },
     {
       "id": 3,
       "prompt": "The moving background on my T3 theme is distracting while I read. Fix it.",
-      "expected_output": "Finds the theme, checks motion behind text and motion intensity, fixes the column or slows the art, offers the still version, without restyling unrelated things.",
+      "expected_output": "Finds the theme, checks motion behind text and motion intensity, fixes the text boxes or slows the art, offers the still version, without restyling unrelated things.",
       "files": []
     }
   ]

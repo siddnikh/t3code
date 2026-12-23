@@ -8,6 +8,11 @@ from PIL import Image
 
 from themelib import MAX_IMAGE_BYTES
 
+# Half-widths in cells, from the centre of the canvas.
+MIDDLE, SEEN = 40, 100
+# Rows of a 180-row canvas that a common window shows with a thread open; scaled for other sizes.
+BANDS = (("top", 0, 50), ("centre", 50, 100), ("bottom", 100, 150))
+
 
 def read_frames(path):
     image = Image.open(path)
@@ -23,9 +28,10 @@ def read_frames(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image")
-    parser.add_argument("--protect", action="append", default=[], metavar="x,y,w,h",
-                        help="box in cells that must be identical in every frame; repeatable")
-    parser.add_argument("--source", help=".npy of the source cells for the first --protect box, compared exactly")
+    parser.add_argument("--theme-art", action="store_true",
+                        help="also check the composition: something ambient in the middle")
+    parser.add_argument("--hero", action="append", default=[], metavar="x,y,w,h",
+                        help="a character or hero object, in cells; repeatable; implies --theme-art")
     args = parser.parse_args()
     path = pathlib.Path(args.image)
     frames, durations, loop = read_frames(path)
@@ -71,23 +77,40 @@ def main():
         if step > 3:
             warnings.append("the whole picture visibly pulses")
 
-    for index, box in enumerate(args.protect):
+    if args.theme_art or args.hero:
+        # The middle is for scenery and pattern: drawn and alive, with no character or hero object.
+        middle = frames[:, :, width // 2 - MIDDLE : width // 2 + MIDDLE]
+        _, counts = np.unique(middle[0].reshape(-1, 3), axis=0, return_counts=True)
+        base = np.unique(middle[0].reshape(-1, 3), axis=0)[counts.argmax()]
+        painted = (middle[0] != base).any(2)
+        alive = float((middle != middle[0]).any(axis=(0, 3)).mean())
+        shares = {name: float(painted[start * height // 180 : end * height // 180].mean()) for name, start, end in BANDS}
+        print("middle of the canvas, drawn over the base colour: "
+              + ", ".join(f"{name} {share:.1%}" for name, share in shares.items())
+              + f"; {alive:.1%} of cells ever change")
+        for name, share in shares.items():
+            if share < 0.02:
+                problems.append(f"the {name} of the middle is empty; run ambient scenery or pattern the full height")
+        if count > 1 and alive < 0.002:
+            problems.append("nothing moves in the middle of the canvas")
+
+    for box in args.hero:
         x, y, w, h = map(int, box.split(","))
+        print(f"hero: {w}x{h} cells at {x},{y}")
         if x < 0 or y < 0 or x + w > width or y + h > height:
-            problems.append(f"protected box {box} is outside the image")
+            problems.append(f"hero {box} is outside the image")
             continue
+        if x < width // 2 + MIDDLE and x + w > width // 2 - MIDDLE:
+            problems.append(f"hero {box} is in the middle; characters and hero objects go at the sides")
+        if x < width // 2 - SEEN or x + w > width // 2 + SEEN:
+            problems.append(f"hero {box} reaches past the cells that are always on screen "
+                            f"({width // 2 - SEEN} to {width // 2 + SEEN})")
         region = frames[:, y : y + h, x : x + w]
-        moved = int((region != region[0]).any(axis=(0, 3)).sum())
-        if moved:
-            problems.append(f"protected box {box}: {moved} cells change between frames")
-        if index == 0 and args.source:
-            source = np.load(args.source)
-            if source.shape != region[0].shape:
-                problems.append(f"source cells are {source.shape}, the box is {region[0].shape}")
-            elif (region != source).any():
-                problems.append(f"protected box {box}: does not match the source cells")
-        if not moved:
-            print(f"protected box {box}: identical in all frames")
+        _, counts = np.unique(region[0].reshape(-1, 3), axis=0, return_counts=True)
+        if 1 - counts.max() / (w * h) < 0.15:
+            problems.append(f"hero {box} is nearly one flat colour; nothing is drawn there")
+        if count > 1 and (region != region[0]).any(axis=(0, 3)).mean() < 0.01:
+            problems.append(f"hero {box} does not move")
 
     for warning in warnings:
         print("WARN", warning)
