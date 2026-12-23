@@ -46,7 +46,7 @@ export const ChatWidgetLayoutSetting = ChatWidgetLayout.pipe(
 export const CHAT_WIDGET_VIEW_MAX_BYTES = 8 * 1024;
 
 /** What `{...}` in a view's text can name. `item.*` is only set inside a `usage` block. */
-export const CHAT_WIDGET_VIEW_VALUES = [
+const CHAT_WIDGET_VIEW_VALUES = [
   "thread.title",
   "thread.status",
   "thread.provider",

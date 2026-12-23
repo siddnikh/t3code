@@ -12,6 +12,7 @@ const threadRef = {
   threadId: ThreadId.make("thread-1"),
 };
 const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
+  origin: { left: 0, top: 0 },
   width,
   height,
   padding: 48,

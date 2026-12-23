@@ -55,7 +55,8 @@ export function ChatWidgetFrame({
   const [seen, setSeen] = useState(false);
   const [stoppedRevision, setStoppedRevision] = useState<string | null>(null);
   const stopped = stoppedRevision === widget.revision;
-  const fetchedHtml = useEnvironmentWidgetHtml(seen && !stopped ? widget : null);
+  // Asking only while visible also retries a failed download each time the widget comes back.
+  const fetchedHtml = useEnvironmentWidgetHtml(seen && visible && !stopped ? widget : null);
   // The fetch can drop back to null (cache eviction, environment reconnect); the frame keeps its page.
   const [latched, setLatched] = useState<{ revision: string; html: string } | null>(null);
   if (fetchedHtml !== null && latched?.revision !== widget.revision) {

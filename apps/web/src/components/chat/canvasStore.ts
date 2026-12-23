@@ -24,6 +24,8 @@ export interface CardLaneAnchor {
 }
 
 export interface ChatCanvasMeasurements {
+  /** The canvas's corner in its window. */
+  readonly origin: { readonly left: number; readonly top: number };
   readonly width: number;
   readonly narrowestWidth?: number;
   /** Set while panel transitions resize the canvas. */
@@ -62,6 +64,7 @@ interface ChatCanvasStoreState {
 }
 
 const INITIAL_MEASUREMENTS: ChatCanvasMeasurements = {
+  origin: { left: 0, top: 0 },
   width: 0,
   height: 0,
   padding: 48,
@@ -79,6 +82,8 @@ const sameEdges = (a: CanvasEdges | null, b: CanvasEdges | null) =>
   (a !== null && b !== null && a.left === b.left && a.right === b.right && a.bottom === b.bottom);
 
 const sameMeasurements = (a: ChatCanvasMeasurements, b: ChatCanvasMeasurements) =>
+  a.origin.left === b.origin.left &&
+  a.origin.top === b.origin.top &&
   a.width === b.width &&
   a.narrowestWidth === b.narrowestWidth &&
   a.transition?.from.width === b.transition?.from.width &&

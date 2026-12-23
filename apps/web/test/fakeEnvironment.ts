@@ -10,6 +10,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentWidget } from "@t3tools/contracts/chatWidget";
 import {
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -617,6 +618,7 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    readonly widgets?: ReadonlyArray<EnvironmentWidget>;
   },
 ): Disposable {
   threads = fixtures;
@@ -628,6 +630,7 @@ export function installFakeEnvironment(
       options?.scratchWorkspaceRoot,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    ...(options?.widgets ? { environmentWidgets: options.widgets } : {}),
   };
   dispatched = [];
   acceptCommands = options?.acceptCommands === true;

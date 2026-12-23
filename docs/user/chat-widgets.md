@@ -6,7 +6,7 @@ On a wide window, the chat leaves empty space on its left and right. Chat widget
 
 Open **Settings → Appearance → Chat widgets**, or search for **Chat widgets** in the command palette, and add widgets to the left or right side. Each side holds up to six. Your arrangement is saved per device or browser.
 
-No widgets are on by default. Widgets never push or narrow the chat: they hide while the window is too narrow or another panel needs the space. A stack taller than the window is cut off at the bottom, because scrolling over widgets scrolls the chat.
+No widgets are on by default. Widgets never push or narrow the chat: they hide while the window is too narrow or another panel needs the space. When a stack is taller than the window, scroll with the pointer over one of its widgets, or press Tab until the stack is outlined and use the arrow keys. Otherwise, scrolling over widgets scrolls the chat.
 
 ## Write your own widget
 
@@ -83,7 +83,9 @@ A single HTML file, up to 256 KB. Start with a manifest that names the widget:
 | `height`       | Optional fixed height, a whole number from 48 to 960. Without it, the widget sizes to its content. |
 | `interactive`  | Optional. Set to `true` if the widget needs clicks or typing.                                      |
 
-Widgets ignore the pointer unless they are `interactive`, so that scrolling over them still scrolls the chat.
+Widgets ignore the pointer unless they are `interactive`, so that scrolling over them still scrolls the chat, or the stack when it is taller than the window.
+
+A widget keeps running while you open and switch chats: it gets the new thread in its next snapshot and is not reloaded.
 
 ### Read what is happening
 
@@ -110,7 +112,7 @@ T3 Code pauses a widget that can't be seen: `setTimeout`, `setInterval`, `reques
 
 `t3widget.onVisibility(callback)` passes `false` when your widget is hidden and `true` when it shows again, so you can bring it up to date at once.
 
-A widget that is not `interactive` is unloaded after five minutes out of view, and loaded again from the start when it returns.
+A widget that is not `interactive` is unloaded after five minutes out of view, such as while Settings is open or the window is too narrow, and loaded again from the start when it returns.
 
 ### What widgets can't do
 
