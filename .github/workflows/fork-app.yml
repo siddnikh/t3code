@@ -1,0 +1,146 @@
+name: Fork app
+
+# Builds this fork's Mac app on GitHub's standard runners, which are free for public repositories,
+# and keeps the result in a draft release that only people with write access can see.
+# scripts/fork/sync.sh starts it after each push; scripts/fork/install.sh installs the result.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fork-app
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: app-${{ github.run_number }}
+    steps:
+      # The app and the servers it talks to compare versions, and it can ask npm for a server that
+      # matches its own. So it carries the newest official nightly it contains.
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          git init -q --bare history
+          cd history
+          git fetch -q --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git fetch -q --filter=tree:0 https://github.com/pingdotgg/t3code.git '+refs/tags/v*-nightly.*:refs/tags/v*-nightly.*'
+          tag=$(git describe --tags --abbrev=0 --match 'v*-nightly.*' "$GITHUB_SHA")
+          echo "version=${tag#v}" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Create draft release
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 && exit 0
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Margin ${GITHUB_SHA::9}" \
+            --notes "Unofficial fork of T3 Code. Built from $GITHUB_SHA on top of ${{ steps.version.outputs.version }}."
+
+  build:
+    name: Build ${{ matrix.arch }}
+    needs: prepare
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: app-${{ github.run_number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Apply the fork's name and icon
+        run: |
+          node scripts/fork/brand.mjs
+          node scripts/update-release-package-versions.ts "$VERSION"
+
+      # The build script reads GITHUB_REPOSITORY to add an update feed. macOS refuses to
+      # self-update an app without an Apple certificate, so this one must not have a feed.
+      - name: Build app
+        env:
+          T3CODE_TELEMETRY_CHANNEL: dev
+        run: |
+          env -u GITHUB_REPOSITORY node scripts/build-desktop-artifact.ts --platform mac --target dmg \
+            --arch "${{ matrix.arch }}" --build-version "$VERSION" --verbose
+
+      - name: Check the app opens
+        run: |
+          set -euo pipefail
+          mount="$RUNNER_TEMP/dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/*.dmg
+          trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
+          app="$mount/Margin.app"
+          test ! -e "$app/Contents/Resources/app-update.yml"
+          codesign --verify --deep "$app"
+          lipo -archs "$app/Contents/MacOS/Margin"
+          node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/launch-check" \
+            --executable "$app/Contents/MacOS/Margin"
+
+      - name: Upload launch check output
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: launch-check-${{ matrix.arch }}
+          path: ${{ runner.temp }}/launch-check
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dmg="$RUNNER_TEMP/Margin-${{ matrix.arch }}.dmg"
+          mv release/*.dmg "$dmg"
+          (cd "$RUNNER_TEMP" && shasum -a 256 "$(basename "$dmg")" > "$dmg.sha256")
+          gh release upload "$TAG" "$dmg" "$dmg.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+
+  # A failed run removes its own draft, so the newest draft is always a complete one.
+  tidy:
+    name: Tidy releases
+    needs: [prepare, build]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: app-${{ github.run_number }}
+      BUILT: ${{ needs.build.result == 'success' }}
+    steps:
+      - name: Keep only the newest complete build
+        run: |
+          set -euo pipefail
+          gh release list --limit 100 --json tagName,isDraft \
+            --jq '.[] | select(.isDraft and (.tagName | test("^app-[0-9]+$"))) | .tagName' |
+            while read -r tag; do
+              if [[ "$tag" == "$TAG" ]] && $BUILT; then continue; fi
+              if [[ "$tag" != "$TAG" ]] && ! $BUILT; then continue; fi
+              gh release delete "$tag" --yes
+            done

@@ -2,13 +2,15 @@
 # Merges upstream T3 Code into this fork, checks the result, and pushes it to the fork's main.
 # Run it from a checkout used for nothing else: a failed merge or check resets the checkout.
 #
-#   scripts/fork/sync.sh             merge, check, push
+#   scripts/fork/sync.sh             merge, check, push, start an app build
 #   scripts/fork/sync.sh --dry-run   merge and check, then put the checkout back
 set -uo pipefail
 
 UPSTREAM_URL=https://github.com/pingdotgg/t3code.git
 FORK_REMOTE=${FORK_REMOTE:-fork}
 BRANCH=${FORK_BRANCH:-fork-main}
+REPO=${FORK_REPO:-siddnikh/t3code}
+APP_WORKFLOW=.github/workflows/fork-app.yml
 CATALOGS=apps/web/src/i18n/translations
 dry_run=false
 [ "${1:-}" = "--dry-run" ] && dry_run=true
@@ -48,7 +50,7 @@ undo() {
 }
 
 say "Merging $(git rev-list --count HEAD.."$upstream") upstream commits"
-if ! git merge -q --no-edit -m "Merge upstream T3 Code ${upstream:0:9}" "$upstream"; then
+if ! git merge -q --no-edit -m "Merge upstream T3 Code ${upstream:0:9} [skip ci]" "$upstream"; then
   # Both sides add translations at the same spot. They are keyed, so keep every key.
   for file in $(git diff --name-only --diff-filter=U -- "$CATALOGS"); do
     node scripts/fork/merge-catalog.mjs "$file" && vp fmt "$file" >/dev/null && git add "$file"
@@ -80,3 +82,12 @@ if $dry_run; then
 fi
 git push -q --no-verify "$FORK_REMOTE" "$BRANCH:main" || fail "Could not push to the fork"
 say "Pushed the fork at $(git rev-parse --short HEAD) with upstream ${upstream:0:9}"
+
+# Upstream's workflows need its paid runners and secrets. Turn off any that arrived with this merge.
+gh api --paginate "repos/$REPO/actions/workflows?per_page=100" \
+  --jq ".workflows[] | select(.state == \"active\" and .path != \"$APP_WORKFLOW\") | .id" |
+  while read -r id; do gh api -X PUT "repos/$REPO/actions/workflows/$id/disable" >/dev/null; done
+node scripts/fork/brand.mjs --check || fail "The fork is pushed, but its app needs new branding edits"
+gh workflow run "$(basename "$APP_WORKFLOW")" -R "$REPO" --ref main >/dev/null ||
+  fail "The fork is pushed, but its app build did not start"
+say "Started an app build"

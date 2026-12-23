@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="432" viewBox="0 0 640 432">
+  <rect width="640" height="432" fill="#f4f1ea"/>
+  <path d="M288 214h56m-20-20 20 20-20 20" fill="none" stroke="#17191c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="320" y="374" text-anchor="middle" font-family="Helvetica" font-size="13" fill="#17191c">Unofficial fork. Not made or supported by T3 Tools.</text>
+</svg>
