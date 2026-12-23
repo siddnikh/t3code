@@ -25,6 +25,11 @@ export PATH
 
 node scripts/fork/brand.mjs
 node scripts/update-release-package-versions.ts "$VERSION"
+# Apple's on-device dictation needs macOS 26 to run and its SDK to build. An older Mac builds the
+# app without it.
+if [ "$(xcrun --show-sdk-version | cut -d. -f1)" -lt 26 ]; then
+  sed -i '' 's/^const required = .*/const required = false;/' apps/desktop/scripts/build-apple-speech.mjs
+fi
 # The build script reads GITHUB_REPOSITORY to add an update feed. macOS refuses to self-update an
 # app without an Apple certificate, so this one must not have a feed.
 rm -rf release
