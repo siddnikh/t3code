@@ -1,12 +1,30 @@
 # Chat widgets
 
-On a wide window, the chat leaves empty space on its left and right. Chat widgets fill that space with small things you want in view: a clock, the current thread, your usage limits, or widgets you write yourself. They are available on web and desktop, not on mobile.
+On a wide window, the chat leaves empty space on its left and right. Chat widgets fill that space with small things you want in view: what is waiting on you, what is running, your usage limits, or widgets you write yourself. They are available on web and desktop, not on mobile.
 
 ## Turn on widgets
 
-Open **Settings → Appearance → Chat widgets**, or search for **Chat widgets** in the command palette, and add widgets to the left or right side. Each side holds up to six. Your arrangement is saved per device or browser.
+Open **Settings → Widgets**, or search for **Chat widgets** in the command palette, and add widgets to the left or right side. Each side holds up to six. Your arrangement is saved per device or browser.
 
 No widgets are on by default. Widgets never push or narrow the chat: they hide while the window is too narrow or another panel needs the space. When a stack is taller than the window, scroll with the pointer over one of its widgets, or press Tab until the stack is outlined and use the arrow keys. Otherwise, scrolling over widgets scrolls the chat.
+
+## Built-in widgets
+
+| Widget         | What it shows                                                    |
+| -------------- | ---------------------------------------------------------------- |
+| Waiting on you | Threads that need an answer or an approval. Click one to open it |
+| Running agents | Threads working now, and how long each has been going            |
+| Usage limits   | A ring for every subscription across your connected machines     |
+| Thread         | The open thread's status, model, and branch                      |
+| Pull requests  | Open pull requests linked to your threads, with their checks     |
+| Coming up      | The next scheduled tasks                                         |
+| Focus timer    | 25 minutes of focus and a 5 minute break                         |
+| Quick notes    | A scratchpad kept on this device                                 |
+| Clock          | The time and date                                                |
+
+**Usage limits** draws one ring per account, so two logins of the same agent get one each. Each ring shows that account's general limit closest to running out; the legend under the rings numbers them from the outside in, names that limit, and lists the account's other limits. A model's own allowance does not decide the ring. Signed-out accounts and accounts that report nothing have a dashed ring. The first five accounts get rings; any more are listed only. The figures follow the used or left choice on the [Usage page](./usage.md).
+
+The focus timer keeps its time when you switch threads, hide the widget, or reload. It does not play a sound or notify you when it ends.
 
 ## Write your own widget
 

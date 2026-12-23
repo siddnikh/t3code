@@ -64,7 +64,7 @@ function sameUsageReport(
 }
 
 /** The usage limits the thread's provider reports, as the composer shows them. */
-export const chatWidgetUsageReportAtom = Atom.family((key: string) =>
+const chatWidgetUsageReportAtom = Atom.family((key: string) =>
   Atom.make((get): UsageLimitsReport | null => {
     const ref = parseScopedThreadKey(key);
     if (ref === null) return null;
@@ -83,7 +83,7 @@ export const chatWidgetUsageReportAtom = Atom.family((key: string) =>
   }).pipe(Atom.withEquality(sameUsageReport), Atom.withLabel(`web-chat-widget-usage:${key}`)),
 );
 
-export function chatWidgetThreadKey(threadRef: ScopedThreadRef | null): string {
+function chatWidgetThreadKey(threadRef: ScopedThreadRef | null): string {
   return threadRef === null ? "" : scopedThreadKey(threadRef);
 }
 

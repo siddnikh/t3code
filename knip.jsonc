@@ -33,6 +33,9 @@
       // release-desktop.yml runs the desktop launch check through xvfb-run, which knip
       // does not trace.
       "entry": [
+        // Run by scripts/fork/sync.sh and the fork's app build.
+        "fork/brand.mjs",
+        "fork/merge-catalog.mjs",
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
         "knip-schemas.ts",

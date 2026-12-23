@@ -22,12 +22,26 @@ export const EnvironmentWidgetId = Schema.String.check(
 );
 export type EnvironmentWidgetId = typeof EnvironmentWidgetId.Type;
 
-export const BuiltInChatWidgetId = Schema.Literals(["clock", "thread", "usage"]);
+export const BuiltInChatWidgetId = Schema.Literals([
+  "waiting",
+  "agents",
+  "usage",
+  "thread",
+  "pull-requests",
+  "scheduled",
+  "timer",
+  "notes",
+  "clock",
+]);
 export type BuiltInChatWidgetId = typeof BuiltInChatWidgetId.Type;
 
 /** `builtin:<id>` or `custom:<id>`, as stored in the client's widget layout. */
 export const ChatWidgetRef = Schema.String.check(
-  Schema.isPattern(/^(?:builtin:(?:clock|thread|usage)|custom:[a-z0-9](?:[a-z0-9-]{0,47}))$/),
+  Schema.isPattern(
+    new RegExp(
+      `^(?:builtin:(?:${BuiltInChatWidgetId.literals.join("|")})|custom:[a-z0-9](?:[a-z0-9-]{0,47}))$`,
+    ),
+  ),
 );
 export type ChatWidgetRef = typeof ChatWidgetRef.Type;
 

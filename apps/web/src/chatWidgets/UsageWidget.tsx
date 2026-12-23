@@ -1,100 +1,62 @@
 import { useAtomValue } from "@effect/atom-react";
-import { minuteTick } from "@t3tools/client-runtime/clock";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
-import { paceOf, remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
-import { formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { useGT, useMessages } from "gt-react";
-import { useSyncExternalStore } from "react";
+import type { LimitPresentations } from "@t3tools/shared/usageLimits";
+import { useNavigate } from "@tanstack/react-router";
+import * as Atom from "effect/reactivity/Atom";
+import { useMessages } from "gt-react";
 
-import { barColor, PaceIcon } from "../components/usage/UsageLimits";
 import { useClientSettings } from "../hooks/useSettings";
-import { useOwnerWindow } from "../lib/ownerWindow";
-import { visibleClock } from "../lib/visibleClock";
-import type { BuiltInChatWidgetProps } from "./builtInWidgets";
-import { ChatWidgetCard, ChatWidgetLabel } from "./ChatWidgetCard";
-import { chatWidgetThreadKey, chatWidgetUsageReportAtom } from "./chatWidgetSnapshot";
-import { chatWidgetAccountName } from "./chatWidgetSnapshot.logic";
+import { environmentPresentations } from "../state/presentation";
+import { sameChatWidgetJson } from "./chatWidgetSnapshot.logic";
+import { UsageRingsView } from "./UsageRingsView";
+import { collectUsageSubscriptions } from "./usageRings.logic";
+import { useMinuteNow } from "./widgetParts";
 
-type UsageAccount = UsageLimitsReport["accounts"][number];
+// A fresh read that changes no number must not redraw the rings.
+const usagePresentationsAtom = Atom.make((get): LimitPresentations =>
+  get(environmentPresentations.presentationsWithProvidersAtom),
+).pipe(
+  Atom.withEquality<LimitPresentations>((previous, next) =>
+    sameChatWidgetJson(usageShape(previous), usageShape(next)),
+  ),
+  Atom.withLabel("web-chat-widget-usage-presentations"),
+);
 
-function AccountWindows({
-  account,
-  now,
-  showUsed,
-}: {
-  readonly account: UsageAccount;
-  readonly now: number;
-  readonly showUsed: boolean;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const notice = limitsNotice(account.limits, m);
-  if (notice !== null) return <span className="text-muted-foreground">{notice}</span>;
-  const color = normalizeProviderAccentColor(account.accentColor) ?? barColor(account.driver);
-  return account.limits.windows.map((window) => {
-    const remaining = remainingPercent(window);
-    const displayed = usageLimitDisplayPercent(remaining, showUsed);
-    const pace = paceOf(window, now);
-    const resetsIn = formatResetsIn(window, now, m);
-    return (
-      <div key={window.id} className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-muted-foreground">{window.label}</span>
-          <span className="ms-auto shrink-0 font-medium text-foreground tabular-nums">
-            {showUsed ? gt`${{ used: displayed }}% used` : gt`${{ remaining }}% left`}
-          </span>
-        </div>
-        <div aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${displayed}%`, backgroundColor: color }}
-          />
-        </div>
-        {resetsIn !== null || pace !== null ? (
-          <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground tabular-nums">
-            {pace !== null ? <PaceIcon pace={pace} /> : null}
-            <span className="truncate">{resetsIn}</span>
-          </div>
-        ) : null}
-      </div>
-    );
-  });
+function usageShape(presentations: LimitPresentations): unknown {
+  return [...presentations].map(([environmentId, presentation]) => [
+    environmentId,
+    presentation.entry.target.label,
+    presentation.serverConfig === null
+      ? null
+      : [
+          presentation.serverConfig.providers.map((provider) => [
+            provider.instanceId,
+            provider.enabled,
+            provider.installed,
+            provider.displayName,
+            provider.accentColor,
+            provider.auth,
+            { ...provider.usageLimits, checkedAt: undefined },
+          ]),
+          presentation.serverConfig.usageLimitSources,
+        ],
+  ]);
 }
 
-export default function UsageWidget({ threadRef }: BuiltInChatWidgetProps) {
-  const gt = useGT();
-  const report = useAtomValue(chatWidgetUsageReportAtom(chatWidgetThreadKey(threadRef)));
+export default function UsageWidget() {
+  const presentations = useAtomValue(usagePresentationsAtom);
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
-  const clock = visibleClock(minuteTick, useOwnerWindow());
-  const minute = useSyncExternalStore(clock.subscribe, clock.getSnapshot, clock.getSnapshot);
-  const now = Date.parse(`${minute}:00Z`);
+  const now = useMinuteNow();
+  const navigate = useNavigate();
+  const m = useMessages();
   return (
-    <ChatWidgetCard aria-label={gt`Usage limits`}>
-      <ChatWidgetLabel>{gt`Usage limits`}</ChatWidgetLabel>
-      {report === null || (report.accounts.length === 0 && report.notices.length === 0) ? (
-        <span className="text-muted-foreground">
-          {threadRef === null ? gt`No thread open` : gt`This agent reports no limits`}
-        </span>
-      ) : (
-        <>
-          {report.accounts.map((account) => (
-            <div key={account.id} className="flex min-w-0 flex-col gap-2">
-              {report.accounts.length > 1 ? (
-                <span className="truncate text-muted-foreground">
-                  {chatWidgetAccountName(account)}
-                </span>
-              ) : null}
-              <AccountWindows account={account} now={now} showUsed={showUsed} />
-            </div>
-          ))}
-          {report.notices.map((notice) => (
-            <span key={notice} className="text-muted-foreground">
-              {notice}
-            </span>
-          ))}
-        </>
-      )}
-    </ChatWidgetCard>
+    <UsageRingsView
+      subscriptions={collectUsageSubscriptions(presentations, m)}
+      loading={
+        ![...presentations.values()].some((presentation) => presentation.serverConfig !== null)
+      }
+      showUsed={showUsed}
+      now={now}
+      onOpenProviders={() => void navigate({ to: "/settings/providers" })}
+    />
   );
 }

@@ -203,9 +203,9 @@ function ChatWidget({
   }
   const id = widgetRef.slice(BUILT_IN_PREFIX.length);
   if (!shown || !isBuiltInChatWidgetId(id)) return null;
-  const { Component } = builtInChatWidgets[id];
+  const { Component, interactive } = builtInChatWidgets[id];
   return (
-    <ChatWidgetBox>
+    <ChatWidgetBox className={interactive ? "pointer-events-auto" : undefined}>
       <Suspense fallback={null}>
         <Component threadRef={threadRef} />
       </Suspense>

@@ -25,6 +25,7 @@ export type SettingsPath =
   | "/settings/diagnostics"
   | "/settings/voice"
   | "/settings/appearance"
+  | "/settings/widgets"
   | "/settings/chat"
   | "/settings/diffs"
   | "/settings/keybindings"
@@ -107,6 +108,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
   "/settings/appearance": msg("Appearance"),
+  "/settings/widgets": msg("Widgets"),
   "/settings/chat": msg("Chat"),
   "/settings/diffs": msg("Diffs & pull requests"),
   "/settings/keybindings": msg("Keybindings"),
@@ -150,6 +152,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/general",
       "/settings/appearance",
+      "/settings/widgets",
       "/settings/chat",
       "/settings/diffs",
       "/settings/keybindings",
@@ -450,8 +453,12 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "chat-widgets",
     title: msg("Chat widgets"),
-    to: "/settings/appearance",
-    searchTerms: [msg("gutter side panel clock thread usage limits pomodoro custom html")],
+    to: "/settings/widgets",
+    searchTerms: [
+      msg(
+        "widgets gutter side left right clock thread usage limits rings subscriptions waiting agents focus timer pomodoro notes pull requests scheduled custom html",
+      ),
+    ],
   },
   {
     id: "interface-font",
@@ -1771,6 +1778,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/general": null,
   "/settings/voice": null,
   "/settings/appearance": null,
+  "/settings/widgets": null,
   "/settings/chat": null,
   "/settings/diffs": null,
   "/settings/snap-shot": null,
