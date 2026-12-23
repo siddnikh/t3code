@@ -6,12 +6,22 @@ name: Fork app
 
 on:
   workflow_dispatch:
+    inputs:
+      arch:
+        description: What to build
+        type: choice
+        options: [both, arm64, x64]
+        default: both
+      attempt:
+        description: Set by the workflow when it retries
+        default: "1"
 
 concurrency:
   group: fork-app
-  cancel-in-progress: true
+  cancel-in-progress: ${{ inputs.attempt == '1' }}
 
 permissions:
+  actions: write
   contents: write
 
 jobs:
@@ -49,13 +59,10 @@ jobs:
     name: Build ${{ matrix.arch }}
     needs: prepare
     strategy:
+      fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-26
-          - arch: x64
-            runner: macos-26-intel
-    runs-on: ${{ matrix.runner }}
+        arch: ${{ fromJSON(inputs.arch == 'both' && '["arm64","x64"]' || format('["{0}"]', inputs.arch)) }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -110,7 +117,6 @@ jobs:
           (cd "$RUNNER_TEMP" && shasum -a 256 "$(basename "$dmg")" > "$dmg.sha256")
           gh release upload "$TAG" "$dmg" "$dmg.sha256" --clobber --repo "$GITHUB_REPOSITORY"
 
-  # A failed run removes its own draft, so the newest draft is always a complete one.
   tidy:
     name: Tidy releases
     needs: [prepare, build]
@@ -120,16 +126,29 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: app-${{ github.run_number }}
-      BUILT: ${{ needs.build.result == 'success' }}
     steps:
-      - name: Keep only the newest complete build
+      - name: Keep only the newest build for each kind of Mac
         run: |
           set -euo pipefail
-          gh release list --limit 100 --json tagName,isDraft \
-            --jq '.[] | select(.isDraft and (.tagName | test("^app-[0-9]+$"))) | .tagName' |
-            while read -r tag; do
-              if [[ "$tag" == "$TAG" ]] && $BUILT; then continue; fi
-              if [[ "$tag" != "$TAG" ]] && ! $BUILT; then continue; fi
-              gh release delete "$tag" --yes
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '
+            [.[] | select(.draft and (.tag_name | test("^app-[0-9]+$")))]
+            | sort_by(.tag_name | ltrimstr("app-") | tonumber) | reverse
+            | . as $all
+            | (["arm64", "x64"] | map(. as $arch
+                | first($all[] | select(any(.assets[]; .name == "Margin-\($arch).dmg.sha256"))) | .tag_name)) as $keep
+            | $all[] | select(.tag_name as $tag | $keep | index($tag) | not) | .tag_name' |
+            while read -r tag; do gh release delete "$tag" --yes; done
+
+      # GitHub cancels a job after 15 minutes without a free Mac. Ask again for about three hours.
+      - name: Retry builds that never got a Mac
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          (( ${{ inputs.attempt }} < 12 )) || exit 0
+          gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '
+            [.jobs[] | select((.name | startswith("Build ")) and .conclusion == "cancelled" and (.runner_name // "") == "")
+              | .name | ltrimstr("Build ")]
+            | if length == 2 then "both" else .[] end' |
+            while read -r arch; do
+              gh workflow run fork-app.yml --ref "$GITHUB_REF_NAME" -f arch="$arch" -f attempt=$(( ${{ inputs.attempt }} + 1 ))
             done

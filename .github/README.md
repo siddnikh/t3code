@@ -16,7 +16,7 @@ A wide window leaves empty space on both sides of the chat. This fork puts widge
 - **Your own, as JSON:** a small file that lists what to show. The app draws it itself, so it is almost free. [Agent pulse](../docs/user/chat-widgets/agent-pulse.json) and [Limits](../docs/user/chat-widgets/limits.json) are examples.
 - **Your own, as HTML:** for buttons and your own logic, in a sandboxed page whose network requests are blocked. It is still code, so only add ones you trust. [Focus timer](../docs/user/chat-widgets/focus-timer.html) is an example.
 
-They are off until you add them in **Settings → Appearance → Chat widgets**. They hide when the window is too narrow or another panel needs the room, and they never squeeze the chat. How to write one: [Chat widgets](../docs/user/chat-widgets.md).
+They are off until you add them in **Settings → Appearance → Chat widgets**. They hide when the window is too narrow or another panel needs the room, and they never squeeze the chat. They stay loaded while you open and switch chats, so a running timer keeps running, and a stack taller than the window scrolls. How to write one: [Chat widgets](../docs/user/chat-widgets.md).
 
 ### Theme gallery
 
@@ -26,14 +26,16 @@ Its memory cost has not been measured. Screenshots are fetched only while the se
 
 ## What it costs, and what you get back
 
-Approximate, measured on one Intel Mac mini with a production build in headless Chromium at 1920 × 1400, on an idle thread. Each figure is the middle of three runs. The desktop app was not measured separately.
+Approximate, measured on one Intel Mac mini on an idle thread. "Whole app" is every process of the installed Mac app added up, the middle of five runs. It moves by about 15 MB from run to run, so only the HTML row stands clearly above the noise. "Chat page only" is the same page in headless Chromium, the middle of three runs.
 
-| Setup              | App window memory | Extra  | Extra idle CPU |
-| ------------------ | ----------------- | ------ | -------------- |
-| Widgets off        | 212 MB            | none   | none           |
-| 3 built-in widgets | 220 MB            | ~8 MB  | not measurable |
-| 6 JSON widgets     | 218 MB            | ~6 MB  | not measurable |
-| 6 HTML widgets     | 253 MB            | ~41 MB | not measurable |
+| Setup              | Whole app | Chat page only | Extra idle CPU |
+| ------------------ | --------- | -------------- | -------------- |
+| Widgets off        | 733 MB    | 212 MB         | none           |
+| 3 built-in widgets | 741 MB    | 220 MB         | not measurable |
+| 6 JSON widgets     | 743 MB    | 218 MB         | not measurable |
+| 6 HTML widgets     | 797 MB    | 253 MB         | not measurable |
+
+In the app runs, five of the six HTML widgets fit in the window. One that has not been on screen yet is not loaded.
 
 - **Download:** about 7 KB compressed for all the widget files together, loaded only when a widget is shown. The code that places them is part of the main app and is not counted here.
 - **Agent usage:** none. Widgets show data the app already has, and never call a model.
@@ -46,9 +48,22 @@ How it stays light:
 - HTML widgets load when the app is idle and are paused while out of view. Ones without controls are unloaded after five minutes out of view.
 - The widgets folder is watched through file system events, not polled.
 
-## Run it
+## The app
 
-You need [Vite+](https://viteplus.dev/guide/).
+The fork builds into its own Mac app, called **Margin**, with its own name and icon. It installs beside the official app and opens the same threads, because both use `~/.t3`. Only one of them can be open at a time.
+
+- **Built for free:** [`fork-app.yml`](./workflows/fork-app.yml) builds it for Apple silicon and Intel on GitHub's standard Mac runners, opens it, and checks that a thread shows. The result is a draft release that only I can see, so there is no public download.
+- **Built by hand:** after `vp i`, run [`scripts/fork/build-app.sh`](../scripts/fork/build-app.sh). It takes about 5 minutes on my Mac mini. GitHub sometimes has no Mac free; the workflow keeps asking for about three hours, and this is the fallback.
+- **Install or update:** [`scripts/fork/install.sh`](../scripts/fork/install.sh), or `install.sh --to <host>` for another Mac over SSH. The first install saves a copy of your threads first.
+
+What differs from the official app:
+
+- It has no Apple certificate, so it cannot update itself, and macOS may ask for your login password the first time you open it after an update. Choose **Always Allow**.
+- Saved connections to other machines are its own, so add them once in Margin.
+- T3 Connect sign-in is not set up in it.
+- Some sentences in the app still say "T3 Code".
+
+To run it from source instead, with [Vite+](https://viteplus.dev/guide/):
 
 ```bash
 git clone https://github.com/siddnikh/t3code.git
@@ -57,11 +72,11 @@ vp i
 vp run dev:desktop
 ```
 
-This fork publishes no downloads. [Development](../docs/operations/00_development.md) covers everything else.
+[Development](../docs/operations/00_development.md) covers everything else.
 
 ## Staying up to date with T3 Code
 
-`main` is the latest T3 Code plus the additions above. [`scripts/fork/sync.sh`](../scripts/fork/sync.sh) merges upstream, runs the format, lint, and type checks and most of the widget unit tests, and pushes only if they pass. Clashing translation files are merged automatically. It runs nightly on my Mac. If anything else conflicts or a check fails, nothing is pushed and I get a notification.
+`main` is the latest T3 Code plus the additions above. [`scripts/fork/sync.sh`](../scripts/fork/sync.sh) merges upstream, runs the format, lint, and type checks and most of the widget unit tests, and pushes only if they pass. Clashing translation files are merged automatically. After a push it starts a new app build. It runs nightly on my Mac. If anything else conflicts or a check fails, nothing is pushed and I get a notification.
 
 The additions are kept in their own files where possible, and this page lives in `.github/` so it never conflicts with the upstream README.
 
@@ -69,10 +84,8 @@ The additions are kept in their own files where possible, and this page lives in
 
 More is planned for this fork. The open items so far:
 
-- Make every widget reachable when a stack is taller than the window.
-- Keep HTML widgets loaded when you open a new chat. Today that reloads them.
-- Translate the widget settings. They show in English in every language.
-- Measure the desktop app itself, not only the browser.
+- Sign the app, so it can update itself and stops asking for the password.
+- Replace the remaining mentions of T3 Code inside the app.
 
 ## Suggestions and contributions
 

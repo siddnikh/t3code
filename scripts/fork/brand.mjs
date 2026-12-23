@@ -1,9 +1,6 @@
-// Gives a checkout this fork's own name, icon and app identity, so its build installs beside the
-// official app. CI runs it on a throwaway checkout; the edits are never committed, which keeps
-// upstream merges free of conflicts.
-//
-//   node scripts/fork/brand.mjs           rewrite the checkout
-//   node scripts/fork/brand.mjs --check   only confirm every edit still applies
+// Gives a throwaway checkout this fork's own name, icon and identity, so its app installs beside
+// the official one. Never commit the result: that is what keeps upstream merges free of conflicts.
+// `--check` only confirms that every edit still applies.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
