@@ -4,7 +4,8 @@
 #
 #   scripts/fork/build-app.sh && scripts/fork/install.sh --dmg release/*.dmg
 #
-# Install the dependencies first with `vp i`. It rewrites the checkout with the fork's name and icon, so it needs a clean one and restores it.
+# Install the dependencies first with `vp i`. This rewrites the checkout with the fork's name and
+# icon, so it needs a clean one, and puts it back afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -17,13 +18,16 @@ VERSION=${VERSION:-$(git describe --tags --abbrev=0 --match 'v*-nightly.*')}
 VERSION=${VERSION#v}
 case $(uname -m) in arm64) arch=arm64 ;; *) arch=x64 ;; esac
 
-# The checkout's own Node.js version, whichever one the shell has.
-node() { vp exec node "$@"; }
+# The Node.js version this checkout asks for, whichever one the shell has.
+engine=$(sed -nE '/"engines"/,/}/s/.*"node": "([^"]+)".*/\1/p' package.json)
+PATH="$(dirname "$(vp env exec --node "$engine" node -p process.execPath)"):$PATH"
+export PATH
+
 node scripts/fork/brand.mjs
 node scripts/update-release-package-versions.ts "$VERSION"
 # The build script reads GITHUB_REPOSITORY to add an update feed. macOS refuses to self-update an
 # app without an Apple certificate, so this one must not have a feed.
 rm -rf release
 env -u GITHUB_REPOSITORY T3CODE_TELEMETRY_CHANNEL=dev \
-  vp exec node scripts/build-desktop-artifact.ts --platform mac --target dmg \
+  node scripts/build-desktop-artifact.ts --platform mac --target dmg \
   --arch "$arch" --build-version "$VERSION" --verbose
