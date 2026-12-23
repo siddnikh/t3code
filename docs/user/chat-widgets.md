@@ -6,11 +6,11 @@ On a wide window, the chat leaves empty space on its left and right. Chat widget
 
 Open **Settings → Appearance → Chat widgets**, or search for **Chat widgets** in the command palette, and add widgets to the left or right side. Each side holds up to six. Your arrangement is saved per device or browser.
 
-No widgets are on by default. Widgets never push or narrow the chat: they hide while the window is too narrow or another panel needs the space.
+No widgets are on by default. Widgets never push or narrow the chat: they hide while the window is too narrow or another panel needs the space. A stack taller than the window is cut off at the bottom, because scrolling over widgets scrolls the chat.
 
 ## Write your own widget
 
-A custom widget is one file in the `widgets` folder next to `themes` on your primary environment, meaning the server serving your web app or the desktop app's local environment: `~/.t3/userdata/widgets/` (or `widgets/` under your custom state directory). It then appears under **Add widget**, and saving the file again updates it. Widgets from remote connections are not listed. You can also ask an agent running on that machine to write one for you.
+A custom widget is one file in the `widgets` folder next to `themes` on your primary environment, meaning the server serving your web app or the desktop app's local environment: `~/.t3/userdata/widgets/` (or `widgets/` under your custom state directory). A development build uses its own folder: `~/.t3/dev/widgets/`, or `.t3/userdata/widgets/` inside a linked Git worktree. The widget then appears under **Add widget**, and saving the file again updates it. Widgets from remote connections are not listed. Neither are symlinked files, files past the first 32, or files past 2 MB in total. You can also ask an agent running on that machine to write one for you.
 
 There are two kinds:
 
@@ -23,7 +23,7 @@ The filename without its ending is the widget's ID: up to 48 lowercase letters, 
 
 ## JSON widgets
 
-Up to 8 KB. `view` is a list of up to 24 blocks, drawn from top to bottom:
+Up to 8 KB. `name` is up to 48 characters. `view` is a list of up to 24 blocks, drawn from top to bottom:
 
 ```json
 {
@@ -42,20 +42,20 @@ Up to 8 KB. `view` is a list of up to 24 blocks, drawn from top to bottom:
 }
 ```
 
-| Block     | Fields                                                                                                                 |
-| --------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `text`    | `text`, and optionally `fallback`, `size` (`small` or `large`), `tone`, `mono`, and `grow` to take a row's spare width |
-| `stat`    | `value` in large type above a `label`                                                                                  |
-| `dot`     | Optional `tone`. Follows the thread's status by default                                                                |
-| `elapsed` | How long the current turn has been running. Left out while the thread is idle                                          |
-| `bar`     | `percent`: `item.usedPercent` or `item.leftPercent`, and an optional `tone`. Only inside `usage`                       |
-| `row`     | `children`: up to 8 of the blocks above, side by side                                                                  |
-| `divider` | A line across the widget                                                                                               |
-| `usage`   | `children`: up to 8 of the blocks above (not `divider`), repeated for each of your usage limits                        |
+| Block     | Fields                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `text`    | `text`, and optionally `fallback`, `size` (`small`, the default, or `large`), `tone`, `mono`, and `grow` to take a row's spare width |
+| `stat`    | `value` in large type above a `label`                                                                                                |
+| `dot`     | Optional `tone`. Follows the thread's status by default                                                                              |
+| `elapsed` | How long the current turn has been running. Left out while the thread is idle                                                        |
+| `bar`     | `percent`: `item.usedPercent` or `item.leftPercent`, and an optional `tone`. Only inside `usage`                                     |
+| `row`     | `children`: up to 8 of the blocks above, side by side                                                                                |
+| `divider` | A line across the widget                                                                                                             |
+| `usage`   | `children`: up to 8 of the blocks above (not `divider`), repeated for each usage limit of the open thread's provider                 |
 
 A `tone` is `default`, `muted`, `primary`, `warning`, `destructive`, or `status`, which follows the thread's status. Colors come from your theme.
 
-Text can include these values: `{thread.title}`, `{thread.status}`, `{thread.provider}`, `{thread.model}`, `{thread.branch}`, `{activity.running}`, and `{activity.waiting}`. Inside `usage` there are also `{item.label}`, `{item.usedPercent}`, and `{item.leftPercent}`. When a value is missing, `fallback` is shown, or the line is left out.
+Each text can be up to 200 characters and can include these values: `{thread.title}`, `{thread.status}`, `{thread.provider}`, `{thread.model}`, `{thread.branch}`, `{activity.running}`, and `{activity.waiting}`. Inside `usage` there are also `{item.label}`, `{item.usedPercent}`, and `{item.leftPercent}`. `{thread.status}` reads Idle, Working, Needs you, or Failed. When a value is missing, `fallback` is shown, or the line is left out.
 
 A file with an unknown block or value is not listed, and the reason is written to the server log.
 
@@ -114,14 +114,14 @@ A widget that is not `interactive` is unloaded after five minutes out of view, a
 
 ### What widgets can't do
 
-A widget runs in a sandbox. It has no network access, can't navigate to another page, can't reach T3 Code or your files, and has no storage: `localStorage` and cookies don't work, and anything it remembers is lost when it reloads. A widget is code that may come from someone else or from an agent, and these limits keep it from sending your thread details anywhere or acting in your name. The snapshot is the only information it receives. As with any code, only add widgets from people you trust.
+A widget runs in a sandbox. Its network requests are blocked, and it can't navigate to another page, can't reach T3 Code or your files, and has no storage: `localStorage` and cookies don't work, and anything it remembers is lost when it reloads. A widget is code that may come from someone else or from an agent, and these limits keep it from sending your thread details anywhere or acting in your name. The snapshot is the only information it receives. This is strong protection, not a guarantee: browsers have features, such as WebRTC, that no page policy fully controls. As with any code, only add widgets from people you trust.
 
-Include scripts, styles, images, and fonts in the file itself. Images and fonts must be `data:` URLs.
+Include scripts, styles, images, and fonts in the file itself. Fonts must be `data:` URLs, and images `data:` or `blob:` URLs.
 
 ## Examples
 
 Copy any of these into your `widgets` folder:
 
-- [Focus timer](https://github.com/pingdotgg/t3code/blob/main/docs/user/chat-widgets/focus-timer.html) is an interactive 25/5 minute pomodoro that keeps time while hidden.
-- [Agent pulse](https://github.com/pingdotgg/t3code/blob/main/docs/user/chat-widgets/agent-pulse.json) shows how many threads are running or waiting, and the current thread's status.
-- [Limits](https://github.com/pingdotgg/t3code/blob/main/docs/user/chat-widgets/limits.json) shows what is left of each usage limit.
+- [Focus timer](./chat-widgets/focus-timer.html) is an interactive 25/5 minute pomodoro that keeps time while hidden.
+- [Agent pulse](./chat-widgets/agent-pulse.json) shows how many threads are running or waiting, and the current thread's status.
+- [Limits](./chat-widgets/limits.json) shows what is left of the current provider's usage limits.

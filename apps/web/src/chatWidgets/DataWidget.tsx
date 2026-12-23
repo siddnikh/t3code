@@ -154,8 +154,9 @@ export default function DataWidget({
         const key = `${index}:${block.type}`;
         if (block.type === "divider") return <hr key={key} className="my-1 border-border" />;
         if (block.type !== "usage") return <Lines key={key} lines={[block]} data={data} />;
-        return snapshot.usage.map((item) => (
-          <div key={`${key}:${item.label}`} className="flex min-w-0 flex-col gap-1">
+        return snapshot.usage.map((item, itemIndex) => (
+          // oxlint-disable-next-line react/no-array-index-key -- two accounts can share a label
+          <div key={`${key}:${itemIndex}:${item.label}`} className="flex min-w-0 flex-col gap-1">
             <Lines lines={block.children} data={{ ...data, item }} />
           </div>
         ));
