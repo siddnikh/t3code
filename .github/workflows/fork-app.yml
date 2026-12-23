@@ -35,7 +35,7 @@ jobs:
           git init -q --bare history
           cd history
           git fetch -q --filter=tree:0 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
-          git fetch -q --filter=tree:0 https://github.com/pingdotgg/t3code.git '+refs/tags/v*-nightly.*:refs/tags/v*-nightly.*'
+          git fetch -q --filter=tree:0 https://github.com/pingdotgg/t3code.git '+refs/tags/v*:refs/tags/v*'
           tag=$(git describe --tags --abbrev=0 --match 'v*-nightly.*' "$GITHUB_SHA")
           echo "version=${tag#v}" | tee -a "$GITHUB_OUTPUT"
 
