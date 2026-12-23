@@ -26,6 +26,7 @@ import { useTheme } from "../../hooks/useTheme";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { ThemeGallery } from "./ThemeGallery";
 import { ThemeLibrary } from "./ThemeSettings";
 import {
   SettingResetButton,
@@ -158,6 +159,7 @@ export function AppearanceSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <ThemeGallery />
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
         <div id={searchableSetting("theme").id}>
           <ThemeLibrary

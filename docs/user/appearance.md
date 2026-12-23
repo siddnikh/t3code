@@ -32,6 +32,12 @@ Turn on **Settings → Appearance → Render math** (per device) to render LaTeX
 
 Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
 
+## Theme gallery
+
+On web and desktop, **Settings → Appearance** shows a gallery of screenshot cards above the other theme options. Choosing a card uses that theme, and switches between light and dark if the theme has only one of them.
+
+The gallery reads screenshots from the themes folder, beside each theme file: `<id>.preview.webp`, `.preview.png`, `.preview.jpg`, or `.preview.jpeg`, up to 16 MB. Any [environment theme](#environment-themes) with a screenshot gets a card. A screenshot added or replaced while the app runs shows up without a restart.
+
 ## Custom themes
 
 On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a T3 Code or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.

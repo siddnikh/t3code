@@ -74,6 +74,9 @@ export const AssetResource = Schema.Union([
   Schema.TaggedStruct("environment-theme-background", {
     themeId: EnvironmentThemeId,
   }),
+  Schema.TaggedStruct("environment-theme-preview", {
+    themeId: EnvironmentThemeId,
+  }),
   Schema.TaggedStruct("environment-widget", {
     widgetId: EnvironmentWidgetId,
   }),

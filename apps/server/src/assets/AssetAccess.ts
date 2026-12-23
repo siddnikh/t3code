@@ -49,7 +49,7 @@ import * as AssetSigner from "./AssetSigner.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import { parseAttachmentFileExtension, resolveAttachmentPathById } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
-import { findThemeBackground } from "../environmentTheme.ts";
+import { findThemeBackground, findThemePreview } from "../environmentTheme.ts";
 import { readEnvironmentWidgetFile } from "../environmentWidgets.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -189,6 +189,12 @@ const AssetClaimsSchema = Schema.Union([
   Schema.Struct({
     version: Schema.Literal(1),
     kind: Schema.Literal("environment-theme-background"),
+    themeId: EnvironmentThemeId,
+    expiresAt: Schema.Number,
+  }),
+  Schema.Struct({
+    version: Schema.Literal(1),
+    kind: Schema.Literal("environment-theme-preview"),
     themeId: EnvironmentThemeId,
     expiresAt: Schema.Number,
   }),
@@ -952,6 +958,16 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       fileName = `${input.resource.themeId}-background`;
       break;
     }
+    case "environment-theme-preview": {
+      claims = {
+        version: 1,
+        kind: "environment-theme-preview",
+        themeId: input.resource.themeId,
+        expiresAt,
+      };
+      fileName = `${input.resource.themeId}-preview`;
+      break;
+    }
     case "environment-widget": {
       // Like theme backgrounds: every client that subscribes is sent the published widgets.
       claims = {
@@ -1131,22 +1147,27 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
     return image ? ({ kind: "bytes", ...image } satisfies ResolvedAsset) : null;
   }
 
-  if (claims.kind === "environment-theme-background") {
+  if (
+    claims.kind === "environment-theme-background" ||
+    claims.kind === "environment-theme-preview"
+  ) {
     const config = yield* ServerConfig.ServerConfig;
     const fileSystem = yield* FileSystem.FileSystem;
     // The themes directory may be a symlink; openMediaFile refuses any path that is not canonical.
     const themesDir = yield* fileSystem
       .realPath(config.environmentThemesDir)
       .pipe(Effect.orElseSucceed(() => null));
-    const background = themesDir === null ? null : findThemeBackground(themesDir, claims.themeId);
-    if (background === null) return null;
-    const file = yield* openMediaFile(background.path).pipe(
+    const findImage =
+      claims.kind === "environment-theme-preview" ? findThemePreview : findThemeBackground;
+    const image = themesDir === null ? null : findImage(themesDir, claims.themeId);
+    if (image === null) return null;
+    const file = yield* openMediaFile(image.path).pipe(
       Effect.tapError((cause) =>
-        Effect.logError("Failed to open theme background.", { path: background.path, cause }),
+        Effect.logError("Failed to open theme image.", { path: image.path, cause }),
       ),
       Effect.orElseSucceed(() => null),
     );
-    return file ? ({ kind: "file", path: background.path, file } satisfies ResolvedAsset) : null;
+    return file ? ({ kind: "file", path: image.path, file } satisfies ResolvedAsset) : null;
   }
 
   if (claims.kind === "environment-widget") {

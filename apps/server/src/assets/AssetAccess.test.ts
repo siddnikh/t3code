@@ -295,6 +295,30 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  it.effect("serves a theme's preview screenshot apart from its background", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { environmentThemesDir } = yield* ServerConfig.ServerConfig;
+      yield* fs.makeDirectory(environmentThemesDir, { recursive: true });
+      yield* fs.writeFile(`${environmentThemesDir}/frieren.png`, screenshotPng);
+      const previewPath = `${environmentThemesDir}/frieren.preview.png`;
+      yield* fs.writeFile(previewPath, screenshotPng);
+      const result = yield* issueAssetUrl({
+        resource: { _tag: "environment-theme-preview", themeId: "frieren" },
+      });
+      const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
+      const separator = suffix.indexOf("/");
+      const token = suffix.slice(0, separator);
+      expect(yield* resolveAsset(token, suffix.slice(separator + 1))).toMatchObject({
+        kind: "file",
+        path: yield* fs.realPath(previewPath),
+      });
+
+      yield* fs.remove(previewPath);
+      expect(yield* resolveAsset(token, suffix.slice(separator + 1))).toBeNull();
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("issues exact URLs for media and browser documents outside the workspace", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

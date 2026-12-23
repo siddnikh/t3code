@@ -165,6 +165,22 @@ describe("environment theme", () => {
     ),
   );
 
+  it.effect("marks only the theme that has a preview screenshot", () =>
+    withEnvironmentThemes(
+      {
+        "nightfall.json": encodeThemeFile(NIGHTFALL_THEME),
+        "nightfall.preview.png": "image",
+        "shared-light.json": encodeThemeFile(SHARED_THEME),
+      },
+      Effect.gen(function* () {
+        const [nightfall, shared] = yield* currentThemes;
+        assert.isDefined(nightfall?.preview);
+        assert.isUndefined(nightfall?.background);
+        assert.isUndefined(shared?.preview);
+      }),
+    ),
+  );
+
   it.effect("skips invalid files while keeping valid ones", () =>
     withEnvironmentThemes(
       {
