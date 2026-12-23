@@ -10,11 +10,58 @@ No widgets are on by default. Widgets never push or narrow the chat: they hide w
 
 ## Write your own widget
 
-A custom widget is a single HTML file, up to 256 KB. Save it in the `widgets` folder next to `themes` on your primary environment, meaning the server serving your web app or the desktop app's local environment: `~/.t3/userdata/widgets/` (or `widgets/` under your custom state directory). It then appears under **Add widget**, and saving the file again updates it. Widgets from remote connections are not listed. You can also ask an agent running on that machine to write one for you.
+A custom widget is one file in the `widgets` folder next to `themes` on your primary environment, meaning the server serving your web app or the desktop app's local environment: `~/.t3/userdata/widgets/` (or `widgets/` under your custom state directory). It then appears under **Add widget**, and saving the file again updates it. Widgets from remote connections are not listed. You can also ask an agent running on that machine to write one for you.
 
-The filename without `.html` is the widget's ID: up to 48 lowercase letters, digits, and hyphens, starting with a letter or digit.
+There are two kinds:
 
-Start with a manifest that names the widget:
+| File          | Use it for                                                  | Cost                                                                             |
+| ------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `<name>.json` | Showing thread, activity, and usage values. **Start here.** | T3 Code draws it like a built-in widget: no page, no script, nothing to download |
+| `<name>.html` | Buttons, typing, drawing, or your own logic                 | A sandboxed page of its own, loaded when the app is idle                         |
+
+The filename without its ending is the widget's ID: up to 48 lowercase letters, digits, and hyphens, starting with a letter or digit. If both `clock.json` and `clock.html` exist, the `.json` file is used.
+
+## JSON widgets
+
+Up to 8 KB. `view` is a list of up to 24 blocks, drawn from top to bottom:
+
+```json
+{
+  "name": "Branch",
+  "view": [
+    { "type": "text", "text": "{thread.title}", "fallback": "No thread open", "tone": "muted" },
+    {
+      "type": "row",
+      "children": [
+        { "type": "dot" },
+        { "type": "text", "text": "{thread.branch}", "mono": true, "grow": true },
+        { "type": "elapsed" }
+      ]
+    }
+  ]
+}
+```
+
+| Block     | Fields                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `text`    | `text`, and optionally `fallback`, `size` (`small` or `large`), `tone`, `mono`, and `grow` to take a row's spare width |
+| `stat`    | `value` in large type above a `label`                                                                                  |
+| `dot`     | Optional `tone`. Follows the thread's status by default                                                                |
+| `elapsed` | How long the current turn has been running. Left out while the thread is idle                                          |
+| `bar`     | `percent`: `item.usedPercent` or `item.leftPercent`, and an optional `tone`. Only inside `usage`                       |
+| `row`     | `children`: up to 8 of the blocks above, side by side                                                                  |
+| `divider` | A line across the widget                                                                                               |
+| `usage`   | `children`: up to 8 of the blocks above (not `divider`), repeated for each of your usage limits                        |
+
+A `tone` is `default`, `muted`, `primary`, `warning`, `destructive`, or `status`, which follows the thread's status. Colors come from your theme.
+
+Text can include these values: `{thread.title}`, `{thread.status}`, `{thread.provider}`, `{thread.model}`, `{thread.branch}`, `{activity.running}`, and `{activity.waiting}`. Inside `usage` there are also `{item.label}`, `{item.usedPercent}`, and `{item.leftPercent}`. When a value is missing, `fallback` is shown, or the line is left out.
+
+A file with an unknown block or value is not listed, and the reason is written to the server log.
+
+## HTML widgets
+
+A single HTML file, up to 256 KB. Start with a manifest that names the widget:
 
 ```html
 <meta name="t3-widget" content='{"name":"Branch","height":64}' />
@@ -63,6 +110,8 @@ T3 Code pauses a widget that can't be seen: `setTimeout`, `setInterval`, `reques
 
 `t3widget.onVisibility(callback)` passes `false` when your widget is hidden and `true` when it shows again, so you can bring it up to date at once.
 
+A widget that is not `interactive` is unloaded after five minutes out of view, and loaded again from the start when it returns.
+
 ### What widgets can't do
 
 A widget runs in a sandbox. It has no network access, can't navigate to another page, can't reach T3 Code or your files, and has no storage: `localStorage` and cookies don't work, and anything it remembers is lost when it reloads. A widget is code that may come from someone else or from an agent, and these limits keep it from sending your thread details anywhere or acting in your name. The snapshot is the only information it receives. As with any code, only add widgets from people you trust.
@@ -71,7 +120,8 @@ Include scripts, styles, images, and fonts in the file itself. Images and fonts 
 
 ## Examples
 
-Copy either file into your `widgets` folder:
+Copy any of these into your `widgets` folder:
 
 - [Focus timer](https://github.com/pingdotgg/t3code/blob/main/docs/user/chat-widgets/focus-timer.html) is an interactive 25/5 minute pomodoro that keeps time while hidden.
-- [Agent pulse](https://github.com/pingdotgg/t3code/blob/main/docs/user/chat-widgets/agent-pulse.html) shows how many threads are running or waiting, and the current thread's status.
+- [Agent pulse](https://github.com/pingdotgg/t3code/blob/main/docs/user/chat-widgets/agent-pulse.json) shows how many threads are running or waiting, and the current thread's status.
+- [Limits](https://github.com/pingdotgg/t3code/blob/main/docs/user/chat-widgets/limits.json) shows what is left of each usage limit.

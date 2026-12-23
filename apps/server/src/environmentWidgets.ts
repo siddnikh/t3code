@@ -8,6 +8,8 @@ import {
   type EnvironmentWidget,
   EnvironmentWidgetId,
   EnvironmentWidgetManifest,
+  CHAT_WIDGET_VIEW_MAX_BYTES,
+  EnvironmentWidgetViewFile,
 } from "@t3tools/contracts/chatWidget";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -27,9 +29,10 @@ import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "./config.ts";
 import { readThemeFileGuarded } from "./environmentTheme.ts";
-import { watchDirectoryPath } from "./watchDirectoryReplacements.ts";
+import { watchDirectoryEntry, watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
 
 const WIDGET_FILE_SUFFIX = ".html";
+const WIDGET_VIEW_FILE_SUFFIX = ".json";
 const MAX_WIDGET_FILES = 32;
 // Every refresh reads and hashes each file, and refreshes run on every subscribe.
 const MAX_WIDGET_TOTAL_BYTES = 2 * 1024 * 1024;
@@ -38,6 +41,10 @@ const REVISION_LENGTH = 16;
 const isEnvironmentWidgetId = Schema.is(EnvironmentWidgetId);
 const decodeManifestJsonExit = Schema.decodeUnknownExit(
   Schema.fromJsonString(EnvironmentWidgetManifest),
+);
+
+const decodeViewFileExit = Schema.decodeUnknownExit(
+  Schema.fromJsonString(EnvironmentWidgetViewFile),
 );
 
 // The manifest belongs in the head; scanning a bounded prefix keeps parsing cheap on every read.
@@ -111,23 +118,38 @@ type EnvironmentWidgetFile =
   | { readonly _tag: "NoManifest"; readonly revision: string }
   | { readonly _tag: "InvalidManifest"; readonly revision: string; readonly detail: string };
 
+const revisionOf = (contents: string) =>
+  NodeCrypto.createHash("sha256").update(contents).digest("hex").slice(0, REVISION_LENGTH);
+
+function readEnvironmentWidgetViewFile(
+  widgetsDir: string,
+  widgetId: EnvironmentWidgetId,
+): EnvironmentWidgetFile {
+  const json = readThemeFileGuarded(
+    NodePath.join(widgetsDir, `${widgetId}${WIDGET_VIEW_FILE_SUFFIX}`),
+    CHAT_WIDGET_VIEW_MAX_BYTES,
+  );
+  if (json === null) return { _tag: "Unreadable" };
+  const revision = revisionOf(json);
+  const decoded = decodeViewFileExit(json);
+  if (decoded._tag === "Failure") {
+    return { _tag: "InvalidManifest", revision, detail: Cause.pretty(decoded.cause) };
+  }
+  return { _tag: "Published", html: json, widget: { id: widgetId, revision, ...decoded.value } };
+}
+
 /** Reads `<id>.html` with the theme reader's guards: no symlinked file, FIFO, or oversized file. */
 export function readEnvironmentWidgetFile(
   widgetsDir: string,
   widgetId: string,
-  onMissing?: () => void,
 ): EnvironmentWidgetFile {
   if (!isEnvironmentWidgetId(widgetId)) return { _tag: "Unreadable" };
   const html = readThemeFileGuarded(
     NodePath.join(widgetsDir, `${widgetId}${WIDGET_FILE_SUFFIX}`),
     CHAT_WIDGET_HTML_MAX_BYTES,
-    onMissing,
   );
   if (html === null) return { _tag: "Unreadable" };
-  const revision = NodeCrypto.createHash("sha256")
-    .update(html)
-    .digest("hex")
-    .slice(0, REVISION_LENGTH);
+  const revision = revisionOf(html);
   const content = findManifestContent(html);
   if (content === null) return { _tag: "NoManifest", revision };
   const decoded = decodeManifestJsonExit(content);
@@ -146,26 +168,22 @@ interface WidgetWarning {
 
 const readPublishedWidgets = Effect.fn("EnvironmentWidgets.readPublished")(function* (
   widgetsDir: string,
-  /** Runs when the directory or a file it listed is gone, as when an ancestor moves mid-read. */
-  onPathMissing: Effect.Effect<void>,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const entries = yield* Effect.catch(fs.readDirectory(widgetsDir), (error) =>
-    Effect.as(error.reason._tag === "NotFound" ? onPathMissing : Effect.void, []),
-  );
-  let listedFileMissing = false;
-  const markListedFileMissing = () => {
-    listedFileMissing = true;
-  };
+  const entries = yield* Effect.orElseSucceed(fs.readDirectory(widgetsDir), () => []);
 
   const widgets: Array<EnvironmentWidget> = [];
   const warnings: Array<WidgetWarning> = [];
   let examined = 0;
   let totalBytes = 0;
+  const views = new Set(entries.filter((entry) => entry.endsWith(WIDGET_VIEW_FILE_SUFFIX)));
   for (const entry of entries.toSorted()) {
-    if (!entry.endsWith(WIDGET_FILE_SUFFIX)) continue;
-    const id = entry.slice(0, -WIDGET_FILE_SUFFIX.length);
+    const isView = views.has(entry);
+    if (!isView && !entry.endsWith(WIDGET_FILE_SUFFIX)) continue;
+    const id = entry.slice(0, -(isView ? WIDGET_VIEW_FILE_SUFFIX : WIDGET_FILE_SUFFIX).length);
     if (!isEnvironmentWidgetId(id)) continue;
+    // An ID names one widget, and the view is the cheaper of the two.
+    if (!isView && views.has(`${id}${WIDGET_VIEW_FILE_SUFFIX}`)) continue;
 
     // Cap examined files, not accepted widgets, to bound work on malformed directories.
     examined += 1;
@@ -179,12 +197,17 @@ const readPublishedWidgets = Effect.fn("EnvironmentWidgets.readPublished")(funct
     }
 
     const path = NodePath.join(widgetsDir, entry);
-    const file = readEnvironmentWidgetFile(widgetsDir, id, markListedFileMissing);
+    const file = isView
+      ? readEnvironmentWidgetViewFile(widgetsDir, id)
+      : readEnvironmentWidgetFile(widgetsDir, id);
     if (file._tag === "Unreadable") {
       warnings.push({
         key: `${id}:unreadable`,
         message: "ignoring unusable environment widget file",
-        annotations: { path, limit: CHAT_WIDGET_HTML_MAX_BYTES },
+        annotations: {
+          path,
+          limit: isView ? CHAT_WIDGET_VIEW_MAX_BYTES : CHAT_WIDGET_HTML_MAX_BYTES,
+        },
       });
       continue;
     }
@@ -216,7 +239,6 @@ const readPublishedWidgets = Effect.fn("EnvironmentWidgets.readPublished")(funct
     }
     widgets.push(file.widget);
   }
-  if (listedFileMissing) yield* onPathMissing;
   return { widgets, warnings };
 });
 
@@ -240,7 +262,6 @@ const make = Effect.gen(function* () {
   // Sequence numbers let subscribers drop queued events older than their initial snapshot.
   const changes = yield* PubSub.sliding<PublishedWidgets>(1);
   const published = yield* Ref.make<PublishedWidgets>({ seq: 0, widgets: [] });
-  const pathMissing = yield* Ref.make(false);
   // Serialize read/compare/publish so slow older reads cannot publish with newer sequence numbers.
   const refreshSemaphore = yield* Semaphore.make(1);
   const watcherScope = yield* Scope.make("sequential");
@@ -249,10 +270,9 @@ const make = Effect.gen(function* () {
 
   const refresh = refreshSemaphore.withPermits(1)(
     Effect.gen(function* () {
-      const { widgets, warnings } = yield* readPublishedWidgets(
-        environmentWidgetsDir,
-        Ref.set(pathMissing, true),
-      ).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+      const { widgets, warnings } = yield* readPublishedWidgets(environmentWidgetsDir).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+      );
       const seen = new Set<string>();
       for (const warning of warnings) {
         seen.add(warning.key);
@@ -292,11 +312,11 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  // The directory is never created here; the parent watch picks it up when it appears.
-  const watchEvents = watchDirectoryPath(
-    environmentWidgetsDir,
+  // The directory is never created here; the parent watch picks it up when it appears. Unlike the
+  // theme watch this never polls: a missed symlink swap is caught by the read on the next subscribe.
+  const watchEvents = watchDirectoryReplacements(
+    (ready) => watchDirectoryEntry(NodePath.resolve(environmentWidgetsDir), ready),
     watchDirectory(environmentWidgetsDir),
-    Ref.getAndSet(pathMissing, false),
   ).pipe(
     // A save emits several events, and fs.watch can fire before content is flushed.
     Stream.debounce(Duration.millis(100)),

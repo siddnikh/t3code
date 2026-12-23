@@ -1,0 +1,19 @@
+{
+  "name": "Limits",
+  "view": [
+    { "type": "text", "text": "{thread.model}", "fallback": "No thread open", "tone": "muted" },
+    {
+      "type": "usage",
+      "children": [
+        {
+          "type": "row",
+          "children": [
+            { "type": "text", "text": "{item.label}", "grow": true },
+            { "type": "text", "text": "{item.leftPercent}% left", "tone": "muted" }
+          ]
+        },
+        { "type": "bar", "percent": "item.leftPercent" }
+      ]
+    }
+  ]
+}

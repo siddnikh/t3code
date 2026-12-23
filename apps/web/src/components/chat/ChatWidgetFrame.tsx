@@ -16,13 +16,26 @@ import { subscribeDesktopWindowHidden, windowShown } from "~/lib/visibleClock";
 
 const isFrameMessage = Schema.is(ChatWidgetFrameMessage);
 
+// A widget without controls redraws from its next snapshot, so a long-hidden one can be unloaded.
+const UNLOAD_HIDDEN_AFTER_MS = 5 * 60_000;
+
+/** Runs `callback` once the page is idle, so frames never compete with the thread's first paint. */
+function whenIdle(view: Window, callback: () => void): () => void {
+  if (typeof view.requestIdleCallback !== "function") {
+    const timer = view.setTimeout(callback, 200);
+    return () => view.clearTimeout(timer);
+  }
+  const handle = view.requestIdleCallback(callback, { timeout: 2_000 });
+  return () => view.cancelIdleCallback(handle);
+}
+
 const clampHeight = (height: number) =>
   Number.isFinite(height)
     ? Math.round(Math.min(CHAT_WIDGET_MAX_HEIGHT, Math.max(CHAT_WIDGET_MIN_HEIGHT, height)))
     : CHAT_WIDGET_MIN_HEIGHT;
 
 /**
- * One custom widget. Its frame is made the first time the widget scrolls into a shown slot, and
+ * One HTML widget. Its frame is made the first time the widget scrolls into a shown slot, and
  * torn down if the widget's document unloads, as when it tries to navigate itself.
  */
 export function ChatWidgetFrame({
@@ -40,7 +53,6 @@ export function ChatWidgetFrame({
   const [pageVisible, setPageVisible] = useState(true);
   const visible = slotVisible && inView && pageVisible;
   const [seen, setSeen] = useState(false);
-  if (visible && !seen) setSeen(true);
   const [stoppedRevision, setStoppedRevision] = useState<string | null>(null);
   const stopped = stoppedRevision === widget.revision;
   const fetchedHtml = useEnvironmentWidgetHtml(seen && !stopped ? widget : null);
@@ -70,6 +82,19 @@ export function ChatWidgetFrame({
       stopDesktopHidden();
     };
   }, [box]);
+  const interactive = widget.interactive === true;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the frame at the page's next idle moment, and unloads it on a timer once hidden
+  useEffect(() => {
+    const view = box?.ownerDocument.defaultView;
+    if (!view) return;
+    if (visible) return seen ? undefined : whenIdle(view, () => setSeen(true));
+    if (!seen || interactive) return;
+    const timer = view.setTimeout(() => {
+      setSeen(false);
+      setLatched(null);
+    }, UNLOAD_HIDDEN_AFTER_MS);
+    return () => view.clearTimeout(timer);
+  }, [box, visible, seen, interactive]);
   const placeholderHeight = widget.height ?? CHAT_WIDGET_MIN_HEIGHT;
   return (
     <div ref={setBox}>

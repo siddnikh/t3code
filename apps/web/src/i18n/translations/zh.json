@@ -8211,7 +8211,7 @@
   "cf6dd5eb5d624b4b": "麦克风，优先使用排在前面的设备",
   "77ed3a8ee4c895f3": ["上移 ", ["name"]],
   "efea9381e4240de0": ["下移 ", ["name"]],
-  "820df33ccac7908c": "Widgets appear beside the chat only when the window is wide enough. To add your own, put HTML files in the widgets folder next to the themes folder.",
+  "6181c692367cf4ae": "Widgets appear beside the chat only when the window is wide enough. To add your own, put files in the widgets folder next to the themes folder.",
   "6513685f32e01663": "Left side",
   "320f9bb6b38a1866": "Add widget to the left side",
   "bad6fe6f6a5d6742": "Right side",

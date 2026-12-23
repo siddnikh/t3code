@@ -148,7 +148,7 @@ export function ChatWidgetSettings() {
   return (
     <SettingsSection
       {...searchableSetting("chat-widgets")}
-      description={gt`Widgets appear beside the chat only when the window is wide enough. To add your own, put HTML files in the widgets folder next to the themes folder.`}
+      description={gt`Widgets appear beside the chat only when the window is wide enough. To add your own, put files in the widgets folder next to the themes folder.`}
     >
       {renderSlot("left", gt`Left side`, gt`Add widget to the left side`)}
       {renderSlot("right", gt`Right side`, gt`Add widget to the right side`)}

@@ -10,6 +10,7 @@ import {
   countChatWidgetActivity,
   type ChatWidgetThreadShell,
 } from "./chatWidgetSnapshot.logic";
+import { fillChatWidgetViewText } from "./chatWidgetView.logic";
 
 const instanceId = ProviderInstanceId.make("codex");
 const runId = RunId.make("run-1");
@@ -140,5 +141,24 @@ describe("countChatWidgetActivity", () => {
         thread(),
       ]),
     ).toEqual({ running: 1, waiting: 1 });
+  });
+});
+
+describe("fillChatWidgetViewText", () => {
+  it("fills values once and gives nothing when one is missing", () => {
+    const snapshot = {
+      version: 1 as const,
+      appearance: "dark" as const,
+      palette: {},
+      thread: buildChatWidgetThread(thread({ title: "Fix {thread.branch}", branch: null }), []),
+      usage: [],
+      activity: { running: 2, waiting: 0 },
+    };
+    const fill = (text: string) => fillChatWidgetViewText(text, snapshot, null, "Idle");
+    expect(fill("{thread.title}: {activity.running}, {thread.status}")).toBe(
+      "Fix {thread.branch}: 2, Idle",
+    );
+    expect(fill("On {thread.branch}")).toBeNull();
+    expect(fill("{item.leftPercent}% left")).toBeNull();
   });
 });

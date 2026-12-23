@@ -23,6 +23,7 @@ export const CHAT_WIDGET_PALETTE_VARIABLES = [
   "primary-foreground",
   "border",
   "accent",
+  "warning",
   "destructive",
 ] as const;
 

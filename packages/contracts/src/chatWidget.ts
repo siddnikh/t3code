@@ -4,8 +4,9 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 // Chat widgets fill the empty columns beside the chat on wide windows. Built-in widgets are
-// native components. Custom widgets are HTML files in the environment's widgets directory and run
-// in a sandboxed frame with no network, so the only data they see is `ChatWidgetSnapshot`.
+// native components. Custom widgets are files in the environment's widgets directory: `<id>.json`
+// describes a view the client draws itself, and `<id>.html` is a page run in a sandboxed frame with
+// no network. Either way the only data they see is `ChatWidgetSnapshot`.
 
 export const CHAT_WIDGET_HTML_MAX_BYTES = 256 * 1024;
 export const CHAT_WIDGET_MIN_HEIGHT = 48;
@@ -15,7 +16,7 @@ export const CHAT_WIDGET_SLOT_MAX_WIDGETS = 6;
 export const ChatWidgetSlot = Schema.Literals(["left", "right"]);
 export type ChatWidgetSlot = typeof ChatWidgetSlot.Type;
 
-/** A custom widget's file is `<id>.html` in the widgets directory. */
+/** A custom widget's file is `<id>.json` or `<id>.html` in the widgets directory. */
 export const EnvironmentWidgetId = Schema.String.check(
   Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]{0,47})$/),
 );
@@ -42,8 +43,94 @@ export const ChatWidgetLayoutSetting = ChatWidgetLayout.pipe(
   Schema.withDecodingDefault(Effect.succeed(DEFAULT_CHAT_WIDGET_LAYOUT)),
 );
 
+export const CHAT_WIDGET_VIEW_MAX_BYTES = 8 * 1024;
+
+/** What `{...}` in a view's text can name. `item.*` is only set inside a `usage` block. */
+export const CHAT_WIDGET_VIEW_VALUES = [
+  "thread.title",
+  "thread.status",
+  "thread.provider",
+  "thread.model",
+  "thread.branch",
+  "activity.running",
+  "activity.waiting",
+  "item.label",
+  "item.usedPercent",
+  "item.leftPercent",
+] as const;
+export type ChatWidgetViewValue = (typeof CHAT_WIDGET_VIEW_VALUES)[number];
+
+const ChatWidgetViewText = Schema.String.check(
+  Schema.isMaxLength(200),
+  Schema.isPattern(
+    new RegExp(
+      `^(?:[^{}]|\\{(?:${CHAT_WIDGET_VIEW_VALUES.join("|").replaceAll(".", "\\.")})\\})*$`,
+    ),
+  ),
+);
+
+/** `status` follows the open thread's status. */
+export const ChatWidgetViewTone = Schema.Literals([
+  "default",
+  "muted",
+  "primary",
+  "warning",
+  "destructive",
+  "status",
+]);
+export type ChatWidgetViewTone = typeof ChatWidgetViewTone.Type;
+
+const ChatWidgetViewLeaf = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("text"),
+    text: ChatWidgetViewText,
+    /** Shown when a value in `text` is missing. Without it the line is left out. */
+    fallback: Schema.optional(ChatWidgetViewText),
+    size: Schema.optional(Schema.Literals(["small", "large"])),
+    tone: Schema.optional(ChatWidgetViewTone),
+    mono: Schema.optional(Schema.Boolean),
+    /** Takes the spare width of its row. */
+    grow: Schema.optional(Schema.Boolean),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("stat"),
+    value: ChatWidgetViewText,
+    label: ChatWidgetViewText,
+  }),
+  Schema.Struct({ type: Schema.Literal("dot"), tone: Schema.optional(ChatWidgetViewTone) }),
+  Schema.Struct({
+    type: Schema.Literal("bar"),
+    percent: Schema.Literals(["item.usedPercent", "item.leftPercent"]),
+    tone: Schema.optional(ChatWidgetViewTone),
+  }),
+  /** How long the open thread's turn has run. Left out while it is idle. */
+  Schema.Struct({ type: Schema.Literal("elapsed") }),
+]);
+export type ChatWidgetViewLeaf = typeof ChatWidgetViewLeaf.Type;
+
+const ChatWidgetViewRow = Schema.Struct({
+  type: Schema.Literal("row"),
+  children: Schema.Array(ChatWidgetViewLeaf).check(Schema.isMaxLength(8)),
+});
+const ChatWidgetViewLine = Schema.Union([ChatWidgetViewLeaf, ChatWidgetViewRow]);
+export type ChatWidgetViewLine = typeof ChatWidgetViewLine.Type;
+
+/** Not recursive, so a file's size bounds what it can draw. */
+export const ChatWidgetView = Schema.Array(
+  Schema.Union([
+    ChatWidgetViewLine,
+    Schema.Struct({ type: Schema.Literal("divider") }),
+    /** Repeats its lines for each usage limit. */
+    Schema.Struct({
+      type: Schema.Literal("usage"),
+      children: Schema.Array(ChatWidgetViewLine).check(Schema.isMaxLength(8)),
+    }),
+  ]),
+).check(Schema.isMaxLength(24));
+export type ChatWidgetView = typeof ChatWidgetView.Type;
+
 /**
- * A custom widget the environment publishes. Read from the file's
+ * A custom widget the environment publishes. An HTML widget's fields are read from the file's
  * `<meta name="t3-widget" content="{...}">`; `revision` changes whenever the file does.
  */
 export const EnvironmentWidget = Schema.Struct({
@@ -59,8 +146,16 @@ export const EnvironmentWidget = Schema.Struct({
   ),
   /** Receives pointer input. Off by default so the gutters never swallow scrolling. */
   interactive: Schema.optional(Schema.Boolean),
+  /** Set for a `.json` widget, which has no page to load. */
+  view: Schema.optional(ChatWidgetView),
 });
 export type EnvironmentWidget = typeof EnvironmentWidget.Type;
+
+/** The contents of a `.json` widget file. */
+export const EnvironmentWidgetViewFile = Schema.Struct({
+  name: EnvironmentWidget.fields.name,
+  view: ChatWidgetView,
+});
 
 /** The metadata a widget file declares in its `t3-widget` meta tag. */
 export const EnvironmentWidgetManifest = Schema.Struct({

@@ -7,7 +7,7 @@ import {
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
-import { Suspense, use, useState } from "react";
+import { lazy, Suspense, use, useState } from "react";
 
 import { builtInChatWidgets } from "~/chatWidgets/builtInWidgets";
 import { useChatWidgetSnapshot } from "~/chatWidgets/chatWidgetSnapshot";
@@ -22,6 +22,8 @@ import {
   type ChatWidgetSlotRect,
   type ChatWidgetSlotRects,
 } from "./chatWidgetSlots";
+
+const DataWidget = lazy(() => import("~/chatWidgets/DataWidget"));
 
 const selectChatWidgetLayout = (settings: ClientSettings) => settings.chatWidgetLayout;
 const isBuiltInChatWidgetId = Schema.is(BuiltInChatWidgetId);
@@ -143,6 +145,7 @@ function ChatWidget({
     return (
       <CustomChatWidget
         id={widgetRef.slice(CUSTOM_PREFIX.length)}
+        threadRef={threadRef}
         snapshot={snapshot}
         shown={shown}
       />
@@ -162,15 +165,33 @@ function ChatWidget({
 
 function CustomChatWidget({
   id,
+  threadRef,
   snapshot,
   shown,
 }: {
   id: string;
+  threadRef: ScopedThreadRef | null;
   snapshot: ChatWidgetSnapshot | null;
   shown: boolean;
 }) {
   const widget = useEnvironmentWidgets().find((candidate) => candidate.id === id);
   if (widget === undefined) return null;
+  if (widget.view !== undefined) {
+    if (!shown || snapshot === null) return null;
+    return (
+      <div className="shrink-0">
+        <Suspense fallback={null}>
+          <DataWidget
+            key={widget.revision}
+            name={widget.name}
+            view={widget.view}
+            snapshot={snapshot}
+            threadRef={threadRef}
+          />
+        </Suspense>
+      </div>
+    );
+  }
   return (
     <div
       className={cn(

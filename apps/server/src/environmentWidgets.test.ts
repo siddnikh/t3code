@@ -68,9 +68,10 @@ describe("environment widgets", () => {
           ),
         );
         yield* write(
-          "quote.html",
+          "quoted.html",
           widgetHtml(`<meta content="{&quot;name&quot;:&quot;A &gt; B&quot;}" name="t3-widget">`),
         );
+        yield* write("quote.html", widgetHtml(`<meta name="t3-widget" content='{"name":"Page"}'>`));
         yield* write("no-manifest.html", widgetHtml(`<meta name="viewport" content="x">`));
         yield* write("bad-json.html", widgetHtml(`<meta name="t3-widget" content='{"name":'>`));
         yield* write(
@@ -89,12 +90,26 @@ describe("environment widgets", () => {
           ),
         );
 
+        const view = `[{"type":"text","text":"{thread.title}"}]`;
+        yield* write("pulse.json", `{"name":"Pulse","view":${view}}`);
+        yield* write("quote.json", `{"name":"Wins over quote.html","view":${view}}`);
+        yield* write(
+          "bad-value.json",
+          `{"name":"Bad","view":[{"type":"text","text":"{thread.secret}"}]}`,
+        );
+
         const widgets = yield* currentWidgets;
         assert.deepEqual(
           widgets.map(({ revision: _revision, ...widget }) => widget),
           [
             { id: "pomodoro", name: "Pomodoro", height: 160, interactive: true },
-            { id: "quote", name: "A > B" },
+            { id: "pulse", name: "Pulse", view: [{ type: "text", text: "{thread.title}" }] },
+            {
+              id: "quote",
+              name: "Wins over quote.html",
+              view: [{ type: "text", text: "{thread.title}" }],
+            },
+            { id: "quoted", name: "A > B" },
           ],
         );
       }),

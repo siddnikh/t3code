@@ -5,7 +5,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 import { themeColorToHex } from "@t3tools/shared/themeColors";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { getRenderedAppearance, subscribeRenderedAppearance } from "../hooks/useTheme";
 import {
