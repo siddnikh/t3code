@@ -4,6 +4,8 @@
 #   scripts/fork/install.sh              on this Mac
 #   scripts/fork/install.sh --to <host>  on another Mac you can reach over SSH
 #
+# Add `--dmg <file>` at the end to install a file you built instead of the newest build on GitHub.
+#
 # Only this Mac needs `gh`, signed in with write access to the fork. The app is not signed by
 # Apple. Fetching it here instead of in a browser is what lets macOS open it without a warning.
 set -euo pipefail
@@ -44,7 +46,20 @@ if [ "${1:-}" = "--dmg" ]; then
 fi
 
 host=
-[ "${1:-}" = "--to" ] && host=${2:?Usage: install.sh --to <host>}
+[ "${1:-}" = "--to" ] && host=${2:?Usage: install.sh --to <host> [--dmg <file>]}
+send_and_install() { # <dmg>
+  local remote status=0
+  remote=$(ssh "$host" mktemp -d)
+  scp -q "$1" "$host:$remote/$APP.dmg"
+  scp -q "$0" "$host:$remote/install.sh"
+  ssh "$host" "bash $remote/install.sh --dmg $remote/$APP.dmg" || status=$?
+  ssh "$host" "rm -rf $remote"
+  return $status
+}
+if [ "${3:-}" = "--dmg" ]; then
+  send_and_install "${4:?Usage: install.sh --to <host> --dmg <file>}"
+  exit
+fi
 if [ -n "$host" ]; then machine=$(ssh "$host" uname -m); else machine=$(uname -m); fi
 case $machine in
   arm64) arch=arm64 ;;
@@ -66,10 +81,5 @@ gh release download "$tag" -R "$REPO" -p "$APP-$arch.dmg*" -D "$work"
 if [ -z "$host" ]; then
   install_dmg "$work/$APP-$arch.dmg"
 else
-  remote=$(ssh "$host" mktemp -d)
-  scp -q "$work/$APP-$arch.dmg" "$0" "$host:$remote/"
-  status=0
-  ssh "$host" "bash $remote/$(basename "$0") --dmg $remote/$APP-$arch.dmg" || status=$?
-  ssh "$host" "rm -rf $remote"
-  exit $status
+  send_and_install "$work/$APP-$arch.dmg"
 fi

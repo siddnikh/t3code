@@ -53,11 +53,12 @@ How it stays light:
 The fork builds into its own Mac app, called **Margin**, with its own name and icon. It installs beside the official app and opens the same threads, because both use `~/.t3`. Only one of them can be open at a time.
 
 - **Built for free:** [`fork-app.yml`](./workflows/fork-app.yml) builds it for Apple silicon and Intel on GitHub's standard Mac runners, opens it, and checks that a thread shows. The result is a draft release that only I can see, so there is no public download.
-- **Built by hand:** after `vp i`, run [`scripts/fork/build-app.sh`](../scripts/fork/build-app.sh). It takes about 5 minutes on my Mac mini. GitHub sometimes has no Mac free; the workflow keeps asking for about three hours, and this is the fallback.
-- **Install or update:** [`scripts/fork/install.sh`](../scripts/fork/install.sh), or `install.sh --to <host>` for another Mac over SSH. The first install saves a copy of your threads first.
+- **Built by hand:** after `vp i`, run [`scripts/fork/build-app.sh`](../scripts/fork/build-app.sh). It takes about 5 minutes on my Mac mini. `ARCH=arm64` or `ARCH=x64` builds for the other kind of Mac. GitHub sometimes has no Mac free; the workflow keeps asking for about three hours, and this is the fallback.
+- **Install or update:** [`scripts/fork/install.sh`](../scripts/fork/install.sh), or `install.sh --to <host>` for another Mac over SSH. Add `--dmg <file>` to install a file you built. The first install saves a copy of your threads first.
 
 What differs from the official app:
 
+- Margin can be newer than your official app and upgrade the threads database. The official app then refuses to open it until you update that app to a version with the same database changes.
 - It has no Apple certificate, so it cannot update itself, and macOS may ask for your login password the first time you open it after an update. Choose **Always Allow**.
 - Saved connections to other machines are its own, so add them once in Margin.
 - T3 Connect sign-in is not set up in it.
