@@ -32,7 +32,8 @@ if [ "$(xcrun --show-sdk-version | cut -d. -f1)" -lt 26 ]; then
 fi
 # The build script reads GITHUB_REPOSITORY to add an update feed. macOS refuses to self-update an
 # app without an Apple certificate, so this one must not have a feed.
-rm -rf release
+# An earlier build's files would be packaged beside this one's.
+rm -rf release apps/server/dist apps/web/dist apps/desktop/dist-electron
 env -u GITHUB_REPOSITORY T3CODE_TELEMETRY_CHANNEL=dev \
   node scripts/build-desktop-artifact.ts --platform mac --target dmg \
   --arch "$arch" --build-version "$VERSION" --verbose
