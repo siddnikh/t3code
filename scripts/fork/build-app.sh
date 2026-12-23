@@ -4,6 +4,9 @@
 #
 #   scripts/fork/build-app.sh && scripts/fork/install.sh --dmg release/*.dmg
 #
+# ARCH=arm64 on an Intel Mac, or ARCH=x64 on an Apple silicon one, builds for the other kind. That
+# needs Rust with the other target: rustup target add aarch64-apple-darwin.
+#
 # Install the dependencies first with `vp i`. This rewrites the checkout with the fork's name and
 # icon, so it needs a clean one, and puts it back afterwards.
 set -euo pipefail
@@ -17,6 +20,7 @@ trap 'git checkout -q -- .' EXIT
 VERSION=${VERSION:-$(git describe --tags --abbrev=0 --match 'v*-nightly.*')}
 VERSION=${VERSION#v}
 case $(uname -m) in arm64) arch=arm64 ;; *) arch=x64 ;; esac
+arch=${ARCH:-$arch}
 
 # The Node.js version this checkout asks for, whichever one the shell has.
 engine=$(sed -nE '/"engines"/,/}/s/.*"node": "([^"]+)".*/\1/p' package.json)
