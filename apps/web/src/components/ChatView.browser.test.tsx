@@ -34,6 +34,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
+import appStyles from "~/index.css?inline";
 import { deriveTimelineWorking } from "~/components/ChatView.logic";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
@@ -49,6 +50,7 @@ import {
   readVoiceRecording,
   saveVoiceRecording,
 } from "~/lib/voiceRecordingStore";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import { useRightPanelStore } from "~/rightPanelStore";
 import {
   addPreparingComposerImages,
@@ -69,6 +71,7 @@ import {
   rejectPendingCommand,
   threadWithHistory,
   type FakeDriver,
+  type FakeThread,
 } from "../../test/fakeEnvironment";
 import { openApp } from "../../test/openApp";
 import { act, stubGlobal } from "../../test/render";
@@ -1575,4 +1578,82 @@ it("a tool call's start and finish reach the timeline without rendering the chat
   await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
   await expect.element(page.getByText("Ran ls")).toBeVisible();
   expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
+});
+
+const GROWING_WIDGET = `<body style="margin:0;height:100px"><script>
+  document.documentElement.onclick = () => { document.body.style.height = "200px"; };
+</script></body>`;
+
+it("keeps an HTML widget running while chats open, switch and close", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1800, 900);
+  // The gutters only exist once the app is laid out; the other tests here run unstyled.
+  const styles = document.head.appendChild(document.createElement("style"));
+  styles.textContent = appStyles;
+  await using _layout = {
+    [Symbol.asyncDispose]: () => {
+      styles.remove();
+      return page.viewport(size.width, size.height);
+    },
+  };
+  const [first, second, promoted] = ["widget-a", "widget-b", "widget-c"].map((name) =>
+    threadWithHistory(name, 1),
+  ) as [FakeThread, FakeThread, FakeThread];
+  using _environment = installFakeEnvironment([first, second, promoted], {
+    widgets: [{ id: "probe", name: "Probe", revision: "1", interactive: true }],
+  });
+  using _url = answerRpc(WS_METHODS.assetsCreateUrl, () =>
+    Effect.succeed({ relativeUrl: "/probe-widget", expiresAt: 0 }),
+  );
+  const environmentFetch = globalThis.fetch;
+  using _fetch = stubGlobal("fetch", ((input, init) =>
+    String(input).endsWith("/probe-widget")
+      ? Promise.resolve(new Response(GROWING_WIDGET))
+      : environmentFetch(input, init)) satisfies typeof fetch);
+  const drafts = useComposerDraftStore.getState();
+  const draftId = DraftId.make("widget-draft");
+  drafts.setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+    threadId: promoted.id,
+  });
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${first.id}`, () =>
+    __setClientSettingsForTests({
+      ...getClientSettings(),
+      chatWidgetLayout: { left: ["custom:probe"], right: [] },
+    }),
+  );
+  await expect.element(page.getByTitle("Probe")).toBeVisible();
+  const frame = page.getByTitle("Probe").element() as HTMLIFrameElement;
+  await vi.waitFor(() => expect(frame.style.height).toBe("100px"));
+  await userEvent.click(frame);
+  await vi.waitFor(() => expect(frame.style.height).toBe("200px"));
+  const onLoad = vi.fn();
+  frame.addEventListener("load", onLoad);
+
+  const goTo = (to: string) => act(() => app.router.navigate({ to }));
+  const expectKept = async (visibility: "visible" | "hidden") => {
+    await vi.waitFor(() => expect(getComputedStyle(frame).visibility).toBe(visibility));
+    expect(page.getByTitle("Probe").elements()).toEqual([frame]);
+  };
+  const expectThread = async (thread: FakeThread) => {
+    await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+    await expectKept("visible");
+  };
+  await goTo(`/draft/${draftId}`);
+  await expect.element(page.getByText(`Answer 0 for ${first.id}.`)).not.toBeInTheDocument();
+  await expectKept("visible");
+  await act(() => {
+    drafts.markDraftThreadPromoting(draftId, scopeThreadRef(ENVIRONMENT_ID, promoted.id));
+    drafts.finalizePromotedDraftThread(draftId);
+  });
+  await expectThread(promoted);
+  await goTo(`/${ENVIRONMENT_ID}/${second.id}`);
+  await expectThread(second);
+  await goTo("/settings/appearance");
+  await expectKept("hidden");
+  await goTo("/pull-requests");
+  await expectKept("hidden");
+  await goTo(`/${ENVIRONMENT_ID}/${first.id}`);
+  await expectThread(first);
+  expect(onLoad).not.toHaveBeenCalled();
+  expect(frame.style.height).toBe("200px");
 });

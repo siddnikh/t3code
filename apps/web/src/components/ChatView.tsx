@@ -4253,6 +4253,7 @@ export default function ChatView(props: ChatViewProps) {
             store={chatCanvasStore}
             rightPanelOpen={rightPanelOpen}
             threadRef={detailsCardThread}
+            showsWidgets={!embedded}
             preview={canvasPreview}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}

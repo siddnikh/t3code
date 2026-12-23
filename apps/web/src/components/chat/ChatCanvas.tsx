@@ -62,6 +62,7 @@ export function ChatCanvas({
   composerOverlayElement,
   detailsCardTopInset = 0,
   rightPanelOpen,
+  showsWidgets,
   children,
   ...props
 }: Omit<ComponentProps<"div">, "className" | "style" | "ref"> & {
@@ -74,6 +75,8 @@ export function ChatCanvas({
   preview: ChatCanvasPreview | null;
   composerOverlayElement: HTMLElement | null;
   detailsCardTopInset?: number;
+  /** Whether the window's widgets sit beside this chat. */
+  showsWidgets: boolean;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const widthProbeRef = useRef<HTMLDivElement | null>(null);
@@ -142,6 +145,7 @@ export function ChatCanvas({
                   bottom: findBarBounds ? findBarBounds.bottom - canvasBounds.top : 0,
                 }
               : null,
+          origin: { left: canvasBounds.left, top: canvasBounds.top },
           width,
           narrowestWidth: transitionWidths?.narrowestWidth ?? width,
           ...(transitionWidths && {
@@ -251,13 +255,15 @@ export function ChatCanvas({
           className="pointer-events-none invisible absolute h-0 w-(--thread-details-panel-width)"
         />
         <ChatCanvasTimelineContext value={timelineContext}>{children}</ChatCanvasTimelineContext>
-        <ChatWidgetGutters
-          threadRef={threadRef}
-          model={model}
-          timelineGutter={measurements.timelineGutter}
-          findBar={measurements.findBar}
-          detailsCardOpen={detailsCardInlineOpen}
-        />
+        {showsWidgets ? (
+          <ChatWidgetGutters
+            canvasRef={elementRef}
+            threadRef={threadRef}
+            model={model}
+            measurements={measurements}
+            detailsCardOpen={detailsCardInlineOpen}
+          />
+        ) : null}
       </div>
     </ChatCanvasContext>
   );

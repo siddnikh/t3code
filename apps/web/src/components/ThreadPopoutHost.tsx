@@ -118,7 +118,7 @@ function startPopoutWindow(view: Window): () => void {
 }
 
 function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
-  const { threadRef, ChatView } = popout;
+  const { threadRef, ChatView, ChatWidgetHost } = popout;
   const router = useRouter();
   const [popoutRouter] = useState(() => createPopoutRouter(router));
   const shell = useQuietThreadShell(threadRef);
@@ -166,11 +166,13 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
             <ConfirmDialogHost />
             <SharedTooltipProvider>
               <ComposerHandleContext value={composerRef}>
-                <ChatView
-                  environmentId={threadRef.environmentId}
-                  threadId={threadRef.threadId}
-                  routeKind="server"
-                />
+                <ChatWidgetHost>
+                  <ChatView
+                    environmentId={threadRef.environmentId}
+                    threadId={threadRef.threadId}
+                    routeKind="server"
+                  />
+                </ChatWidgetHost>
               </ComposerHandleContext>
             </SharedTooltipProvider>
           </PortalContainerContext>
