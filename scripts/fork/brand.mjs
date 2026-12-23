@@ -72,6 +72,9 @@ edit("scripts/build-desktop-artifact.ts", [
         },
 `,
   ],
+  // macOS files the app's encryption key under this name. Sharing the official app's entry would
+  // block startup on a password prompt.
+  [`    name: "t3code",\n    version: appVersion,\n    buildVersion`, `    name: "${PROFILE}",\n    version: appVersion,\n    buildVersion`],
   [`homepage: "https://t3.codes"`, `homepage: "${REPOSITORY}"`],
   [`author: "T3 Tools"`, `author: "siddnikh"`],
   [`      "T3 Code is an open-source desktop app for coding agents. `, `      "${NOTICE} `],
