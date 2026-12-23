@@ -20,9 +20,9 @@ They are off until you add them from the library in **Settings → Widgets**, wh
 
 ### Theme gallery
 
-**Settings → Appearance** opens with a card for each of my themes, showing a screenshot. Choosing one switches to it. The screenshots are read from your own themes folder, as `<id>.preview.png` beside the theme file, and none are part of this repository. Any published theme with a screenshot gets a card. How to set one up: [Theme gallery](../docs/user/appearance.md#theme-gallery).
+**Settings → Appearance** opens with a card for each of my themes, showing a screenshot. I can preview one on the chat itself, step through the others, and then keep it or go back. The screenshots are read from your own themes folder, as `<id>.preview.png` beside the theme file, and none are part of this repository. Any published theme with a screenshot gets a card. How to set one up: [Theme gallery](../docs/user/appearance.md#theme-gallery).
 
-Its memory cost has not been measured. Screenshots are fetched only while the settings page is open.
+Its memory cost has not been measured. A screenshot is downloaded when its card scrolls into view, shrunk to 640 pixels wide, and kept until the app closes.
 
 ## What it costs, and what you get back
 

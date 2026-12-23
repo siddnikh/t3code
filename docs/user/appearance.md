@@ -34,9 +34,14 @@ Sidebars, the right panel, and the terminal drawer open immediately by default. 
 
 ## Theme gallery
 
-On web and desktop, **Settings → Appearance** shows a gallery of screenshot cards above the other theme options. Choosing a card uses that theme, and switches between light and dark if the theme has only one of them.
+On web and desktop, **Settings → Appearance** shows a gallery of screenshot cards above the other theme options. Click a card to choose what to do with it:
 
-The gallery reads screenshots from the themes folder, beside each theme file: `<id>.preview.webp`, `.preview.png`, `.preview.jpg`, or `.preview.jpeg`, up to 16 MB. Any [environment theme](#environment-themes) with a screenshot gets a card. A screenshot added or replaced while the app runs shows up without a restart.
+- **Use** switches to the theme.
+- **Preview** closes Settings and shows the chat in that theme, with a bar to go to the previous or next theme. **Keep** saves the theme on screen. **Back** or `Esc` restores your own theme and returns to Settings.
+
+A preview is never saved, so closing or reloading the app during one brings your own theme back. Saving a theme that has only light or only dark switches to that appearance. In the desktop app, the window frame keeps its own light or dark style until you keep the theme.
+
+The gallery reads screenshots from the themes folder, beside each theme file: `<id>.preview.webp`, `.preview.png`, `.preview.jpg`, or `.preview.jpeg`, up to 16 MB. Any [environment theme](#environment-themes) with a screenshot gets a card. A screenshot added or replaced while the app runs shows up without a restart. T3 Code reads up to 32 theme files from the folder.
 
 ## Custom themes
 
