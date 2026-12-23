@@ -77,6 +77,17 @@ edit("scripts/build-desktop-artifact.ts", [
   [`      "T3 Code is an open-source desktop app for coding agents. `, `      "${NOTICE} `],
 ]);
 
+// The bundler can also name a chunk after the contracts' server.ts. The server itself is far larger.
+edit("scripts/lib/server-compile-cache.ts", [
+  [
+    `if (servers.length > 1) throw new Error("Ambiguous bundled server entry");`,
+    `servers.sort(
+    (a, b) =>
+      NodeFS.statSync(NodePath.join(dist, b)).size - NodeFS.statSync(NodePath.join(dist, a)).size,
+  );`,
+  ],
+]);
+
 edit("apps/desktop/src/app/DesktopEnvironment.ts", [
   [`const APP_BASE_NAME = "T3 Code";`, `const APP_BASE_NAME = "${APP_NAME}";`],
   ["displayName: `${APP_BASE_NAME} (${stageLabel})`", "displayName: APP_BASE_NAME"],
