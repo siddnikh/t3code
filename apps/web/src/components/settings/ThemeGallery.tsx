@@ -1,23 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentTheme } from "@t3tools/contracts/server";
 import { useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useState } from "react";
 
-import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
-import { useTheme } from "../../hooks/useTheme";
+import { previewTheme, useTheme } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
 import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { themeServerEnvironmentThemesAtom } from "../../state/server";
-import { getThemeDefinition, resolveThemeHalf, singleAppearanceOf } from "../../themePalette";
+import { resolveThemeHalf } from "../../themePalette";
+import { useNavigateToMainApp } from "../sidebar/mainAppLocation";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
-import { Spinner } from "../ui/spinner";
-import { stackedThreadToast, toastManager } from "../ui/toast";
+import { galleryThemes, useSelectGalleryTheme } from "./galleryThemes";
 import { SettingsSection } from "./settingsLayout";
-import { galleryThemes, type GalleryTheme } from "./galleryThemes";
+import { requestThemeThumbnail, useThemeThumbnail } from "./themeThumbnails";
 
-/** Mount with a key of the file's revision, so a replaced screenshot starts over. */
+/** Downloads its screenshot only once it is near the visible part of the gallery. */
 function PreviewImage({
   environmentId,
   themeId,
@@ -28,57 +28,47 @@ function PreviewImage({
   revision: string;
 }) {
   const gt = useGT();
-  const resource = { _tag: "environment-theme-preview", themeId } as const;
-  const minted = useAssetUrlState(environmentId, resource, revision);
-  const mintAgain = useAssetUrlRefresh(environmentId, resource);
-  const [retriedUrl, setRetriedUrl] = useState<string | null>(null);
-  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
-  const [retrying, setRetrying] = useState(false);
-  const url = retriedUrl ?? (minted._tag === "Success" ? minted.url : null);
-  const failed = url === null ? minted._tag === "Failure" : url === brokenUrl;
-
-  if (failed) {
-    return (
-      <div className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-xs text-muted-foreground">
-        {gt`Couldn’t load the screenshot.`}
-        <Button
-          disabled={retrying}
-          size="xs"
-          variant="outline"
-          onClick={(event) => {
-            event.stopPropagation();
-            setRetrying(true);
-            mintAgain()
-              .then(
-                (next) => {
-                  setRetriedUrl(next);
-                  setBrokenUrl(null);
-                },
-                () => {},
-              )
-              .finally(() => setRetrying(false));
-          }}
-        >
-          {retrying ? <Spinner /> : null}
-          {gt`Retry`}
-        </Button>
-      </div>
+  const thumbnail = useThemeThumbnail(environmentId, themeId);
+  const loadWhenNear = (node: HTMLDivElement) => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        requestThemeThumbnail(environmentId, themeId, revision);
+      },
+      { root: node.closest("[data-theme-gallery-scroll]"), rootMargin: "200px" },
     );
-  }
+    observer.observe(node);
+    return () => observer.disconnect();
+  };
+
   return (
-    <>
-      {url !== null && url === loadedUrl ? null : <Skeleton className="absolute inset-0" />}
-      {url === null ? null : (
+    <div className="size-full" ref={loadWhenNear}>
+      {thumbnail?.failed ? (
+        <div className="flex size-full flex-col items-center justify-center gap-2 p-3 text-center text-xs text-muted-foreground">
+          {gt`Couldn’t load the screenshot.`}
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={(event) => {
+              event.stopPropagation();
+              requestThemeThumbnail(environmentId, themeId, revision, { retry: true });
+            }}
+          >
+            {gt`Retry`}
+          </Button>
+        </div>
+      ) : thumbnail?.url ? (
         <img
           alt=""
-          className={cn("size-full object-cover object-top", url !== loadedUrl && "opacity-0")}
-          src={url}
-          onError={() => setBrokenUrl(url)}
-          onLoad={() => setLoadedUrl(url)}
+          className="size-full object-cover object-top"
+          decoding="async"
+          src={thumbnail.url}
         />
+      ) : (
+        <Skeleton className="size-full" />
       )}
-    </>
+    </div>
   );
 }
 
@@ -86,50 +76,42 @@ function ThemeGalleryCard({
   environmentId,
   theme,
   selected,
-  onSelect,
+  picked,
+  onPick,
+  onPreview,
+  onUse,
 }: {
   environmentId: EnvironmentId;
-  theme: GalleryTheme;
+  theme: EnvironmentTheme & { readonly preview: string };
   selected: boolean;
-  onSelect: () => void;
+  /** Clicked but not saved: offers Preview and Use. */
+  picked: boolean;
+  onPick: () => void;
+  onPreview: () => void;
+  onUse: () => void;
 }) {
   const gt = useGT();
-  const { id, published } = theme;
-  const name = published?.name ?? id;
+  const { id, name, preview } = theme;
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-xl border border-border/70 bg-card/60 transition-colors",
-        published ? "hover:bg-accent/10 has-[>button:active]:opacity-80" : "border-dashed",
+        "flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card/60 transition-colors hover:bg-accent/10",
+        picked && "bg-accent/20 ring-2 ring-ring/50 ring-inset",
         selected && "bg-accent/30 ring-2 ring-ring ring-inset",
       )}
       data-theme-gallery-card={id}
     >
       <div
-        className="relative m-1.5 aspect-16/10 overflow-hidden rounded-lg bg-muted/40"
-        onClick={published ? onSelect : undefined}
+        className="m-1.5 aspect-16/10 cursor-pointer overflow-hidden rounded-lg bg-muted/40 active:opacity-80"
+        onClick={onPick}
       >
-        {published?.preview ? (
-          <PreviewImage
-            environmentId={environmentId}
-            key={published.preview}
-            revision={published.preview}
-            themeId={id}
-          />
-        ) : (
-          <div className="flex size-full items-center justify-center p-3 text-center text-xs text-muted-foreground">
-            {published
-              ? gt`No screenshot yet. Add ${{ file: `${id}.preview.png` }} to the themes folder.`
-              : gt`Not installed. Add ${{ file: `${id}.json` }} to the themes folder.`}
-          </div>
-        )}
+        <PreviewImage environmentId={environmentId} revision={preview} themeId={id} />
       </div>
       <button
-        aria-pressed={selected}
-        className="flex w-full items-center justify-between gap-2 px-3 pt-1 pb-3 text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset enabled:cursor-pointer disabled:text-muted-foreground"
-        disabled={!published}
+        aria-pressed={selected || picked}
+        className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 pt-1 pb-3 text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:opacity-80"
         type="button"
-        onClick={onSelect}
+        onClick={onPick}
       >
         <span className="truncate" dir="auto">
           {name}
@@ -141,6 +123,16 @@ function ThemeGalleryCard({
           </span>
         ) : null}
       </button>
+      {picked ? (
+        <div className="flex flex-wrap gap-2 px-3 pb-3">
+          <Button size="xs" onClick={onPreview}>
+            {gt`Preview`}
+          </Button>
+          <Button size="xs" variant="outline" onClick={onUse}>
+            {gt`Use`}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -149,42 +141,36 @@ export function ThemeGallery() {
   const gt = useGT();
   const environmentId = useAtomValue(localEnvironmentIdAtom);
   const published = useAtomValue(themeServerEnvironmentThemesAtom);
-  const { theme, themeHalves, resolvedTheme, appearanceMode, setTheme, setAppearanceMode } =
-    useTheme();
+  const { theme, themeHalves, resolvedTheme } = useTheme();
+  const select = useSelectGalleryTheme();
+  const navigateToMainApp = useNavigateToMainApp();
+  const [pickedId, setPickedId] = useState<string | null>(null);
   const themes = galleryThemes(published ?? []);
   if (environmentId === null || themes.length === 0) return null;
   const painted = resolveThemeHalf(theme, themeHalves, resolvedTheme);
 
-  // A one-appearance theme paints that appearance anyway, so a fixed light or dark choice follows it.
-  const select = (id: string) => {
-    if (!setTheme(id)) return false;
-    const definition = getThemeDefinition(id);
-    const only = definition ? singleAppearanceOf(definition) : null;
-    return only === null || appearanceMode === "system" || setAppearanceMode(only);
-  };
-
   return (
     <SettingsSection id="theme-gallery" title={gt`Theme gallery`} variant="plain">
+      {/* Scrolls by itself, so a long gallery leaves the settings below it in reach. */}
       <div
-        className="grid w-full gap-3"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 14rem), 1fr))" }}
+        className="grid max-h-[28rem] w-full gap-3 overflow-y-auto p-0.5"
+        data-theme-gallery-scroll=""
+        style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 12rem), 1fr))" }}
       >
         {themes.map((entry) => (
           <ThemeGalleryCard
             environmentId={environmentId}
             key={entry.id}
+            picked={pickedId === entry.id && painted !== entry.id}
             selected={painted === entry.id}
             theme={entry}
-            onSelect={() => {
-              if (!select(entry.id)) {
-                toastManager.add(
-                  stackedThreadToast({
-                    type: "error",
-                    title: gt`Couldn’t save theme selection`,
-                    description: gt`Try again.`,
-                  }),
-                );
-              }
+            onPick={() => setPickedId(entry.id)}
+            onPreview={() => {
+              previewTheme(entry.id);
+              void navigateToMainApp();
+            }}
+            onUse={() => {
+              if (select(entry.id)) setPickedId(null);
             }}
           />
         ))}

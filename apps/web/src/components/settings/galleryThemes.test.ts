@@ -13,19 +13,9 @@ const theme = (id: string, preview?: string): EnvironmentTheme => ({
 });
 
 describe("galleryThemes", () => {
-  it("is empty when nothing it lists is installed", () => {
-    expect(galleryThemes([theme("other")])).toEqual([]);
-  });
+  it("lists only themes that have a screenshot", () => {
+    const shot = theme("with-shot", "1");
 
-  it("keeps a listed theme that is not installed, and adds themes with a screenshot", () => {
-    const listed = theme("sodium-tether");
-    const extra = theme("third", "1");
-
-    expect(galleryThemes([listed, theme("plain"), extra])).toEqual([
-      { id: "sodium-tether", published: listed },
-      { id: "pastel-tether", published: null },
-      { id: "moonvine", published: null },
-      { id: "third", published: extra },
-    ]);
+    expect(galleryThemes([theme("sodium-tether"), shot])).toEqual([shot]);
   });
 });

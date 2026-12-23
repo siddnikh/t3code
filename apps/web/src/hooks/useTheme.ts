@@ -128,6 +128,8 @@ let listeners: Array<() => void> = [];
 let lastSnapshot: ThemeSnapshot | null = null;
 let lastDesktopTheme: "light" | "dark" | "system" | null = null;
 let lastAppliedTheme: ThemeSnapshot | null = null;
+// Painted instead of the saved theme. Held in memory only, so closing the app restores it.
+let previewedTheme: Theme | null = null;
 let loggedThemeReadFailure = false;
 
 function emitChange() {
@@ -318,8 +320,12 @@ function applyTheme(
     return;
   }
   const { theme, resolvedTheme, themeHalves } = snapshot;
+  // The shell's appearance drives `prefers-color-scheme`, so a preview leaves it alone.
+  const syncDesktop = () => {
+    if (previewedTheme === null) syncDesktopTheme(snapshot);
+  };
   if (lastAppliedTheme === snapshot) {
-    syncDesktopTheme(snapshot);
+    syncDesktop();
     return;
   }
 
@@ -330,7 +336,7 @@ function applyTheme(
   document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
   lastAppliedTheme = snapshot;
   syncBrowserChromeTheme();
-  syncDesktopTheme(snapshot);
+  syncDesktop();
   if (suppressTransitions) {
     // Force a reflow so the no-transitions class takes effect before removal
     void document.documentElement.offsetHeight;
@@ -417,7 +423,8 @@ function readSnapshot({
   const appearanceMode = readAppearanceModePreference(theme, onReadFailure);
   const followSystem = appearanceMode === "system";
   const systemDark = followSystem ? getSystemDark() : false;
-  const themeHalves = readStoredThemeHalves(onReadFailure);
+  const themeHalves = previewedTheme === null ? readStoredThemeHalves(onReadFailure) : null;
+  if (previewedTheme !== null) theme = previewedTheme;
 
   const resolvedTheme = resolveThemeAppearance(
     theme,
@@ -562,6 +569,7 @@ export function setTheme(next: Theme): boolean {
     });
     return false;
   }
+  previewedTheme = null;
   applyTheme(readSnapshot({ theme: canonicalThemePreference(next) }), {
     suppressTransitions: true,
   });
@@ -588,6 +596,7 @@ export function setAppearanceMode(nextAppearanceMode: ThemePreferenceMode): bool
     });
     return false;
   }
+  previewedTheme = null;
   applyTheme(readSnapshot(), { suppressTransitions: true });
   emitChange();
   return true;
@@ -618,6 +627,7 @@ function setThemeHalf(appearance: ThemeAppearance, themeId: string | null): bool
     });
     return false;
   }
+  previewedTheme = null;
   applyTheme(readSnapshot(), { suppressTransitions: true });
   emitChange();
   return true;
@@ -640,9 +650,27 @@ function clearThemeHalves(): boolean {
     });
     return false;
   }
+  previewedTheme = null;
   applyTheme(readSnapshot(), { suppressTransitions: true });
   emitChange();
   return true;
+}
+
+/** Paints `theme` without saving it; `null` restores the saved theme. */
+export function previewTheme(theme: Theme | null): void {
+  if (typeof window === "undefined" || previewedTheme === theme) return;
+  previewedTheme = theme;
+  // Ending keeps a theme editor draft painted; starting replaces it.
+  applyTheme(readSnapshot(), { suppressTransitions: true, preservePreview: theme === null });
+  emitChange();
+}
+
+export function usePreviewedTheme(): Theme | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => previewedTheme,
+    () => null,
+  );
 }
 
 export function refreshTheme({ preservePreview = false } = {}): void {
