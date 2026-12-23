@@ -1,6 +1,6 @@
 #!/bin/bash
 # Merges upstream T3 Code into this fork, checks the result, and pushes it to the fork's main.
-# Run it from a checkout used for nothing else: a failed attempt resets the checkout.
+# Run it from a checkout used for nothing else: a failed merge or check resets the checkout.
 #
 #   scripts/fork/sync.sh             merge, check, push
 #   scripts/fork/sync.sh --dry-run   merge and check, then put the checkout back
@@ -31,12 +31,16 @@ git checkout -q -- pnpm-lock.yaml
 git fetch -q "$UPSTREAM_URL" main || fail "Could not fetch upstream"
 upstream=$(git rev-parse FETCH_HEAD)
 git fetch -q "$FORK_REMOTE" main || fail "Could not fetch the fork"
-git merge -q --ff-only FETCH_HEAD || fail "The fork's main has commits that are not in this checkout"
+published=$(git rev-parse FETCH_HEAD)
+git merge -q --ff-only "$published" || fail "The fork's main has commits that are not in this checkout"
 
 start=$(git rev-parse HEAD)
 if git merge-base --is-ancestor "$upstream" HEAD; then
-  say "Already up to date with upstream ${upstream:0:9}"
-  exit 0
+  if [ "$start" = "$published" ]; then
+    say "Already up to date with upstream ${upstream:0:9}"
+    exit 0
+  fi
+  # Local commits, or a merge whose push failed: check and push them now.
 fi
 undo() {
   git merge --abort 2>/dev/null
@@ -47,7 +51,7 @@ say "Merging $(git rev-list --count HEAD.."$upstream") upstream commits"
 if ! git merge -q --no-edit -m "Merge upstream T3 Code ${upstream:0:9}" "$upstream"; then
   # Both sides add translations at the same spot. They are keyed, so keep every key.
   for file in $(git diff --name-only --diff-filter=U -- "$CATALOGS"); do
-    node scripts/fork/merge-catalog.mjs "$file" && git add "$file"
+    node scripts/fork/merge-catalog.mjs "$file" && vp fmt "$file" >/dev/null && git add "$file"
   done
   conflicts=$(git diff --name-only --diff-filter=U | tr '\n' ' ')
   if [ -n "$conflicts" ]; then
@@ -65,6 +69,7 @@ step() {
 step "Installing" vp i
 step "Checking" vp run check
 step "Testing" vp test run apps/server/src/environmentWidgets.test.ts \
+  apps/web/src/components/chat/chatWidgetSlots.test.ts \
   apps/web/src/chatWidgets packages/shared/src/chatWidgetDocument.test.ts
 git checkout -q -- pnpm-lock.yaml
 

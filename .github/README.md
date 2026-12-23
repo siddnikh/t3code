@@ -12,9 +12,9 @@ I'm [siddnikh](https://github.com/siddnikh). I like to stay on one screen and st
 
 A wide window leaves empty space on both sides of the chat. This fork puts widgets there.
 
-- **Built in:** a clock, the current thread, and your usage limits.
+- **Built in:** a clock, the current thread, and the current provider's usage limits.
 - **Your own, as JSON:** a small file that lists what to show. The app draws it itself, so it is almost free. [Agent pulse](../docs/user/chat-widgets/agent-pulse.json) and [Limits](../docs/user/chat-widgets/limits.json) are examples.
-- **Your own, as HTML:** for buttons and your own logic, in a sandboxed page with no network access. [Focus timer](../docs/user/chat-widgets/focus-timer.html) is an example.
+- **Your own, as HTML:** for buttons and your own logic, in a sandboxed page whose network requests are blocked. It is still code, so only add ones you trust. [Focus timer](../docs/user/chat-widgets/focus-timer.html) is an example.
 
 They are off until you add them in **Settings → Appearance → Chat widgets**. They hide when the window is too narrow or another panel needs the room, and they never squeeze the chat. How to write one: [Chat widgets](../docs/user/chat-widgets.md).
 
@@ -55,7 +55,7 @@ This fork publishes no downloads. [Development](../docs/operations/00_developmen
 
 ## Staying up to date with T3 Code
 
-`main` is the latest T3 Code plus the additions above. [`scripts/fork/sync.sh`](../scripts/fork/sync.sh) merges upstream, runs the format, lint, and type checks and the widget unit tests, and pushes only if they pass. It runs nightly on my machine. If a merge conflicts or a check fails, nothing is pushed and I get a notification.
+`main` is the latest T3 Code plus the additions above. [`scripts/fork/sync.sh`](../scripts/fork/sync.sh) merges upstream, runs the format, lint, and type checks and most of the widget unit tests, and pushes only if they pass. Clashing translation files are merged automatically. It runs nightly on my Mac. If anything else conflicts or a check fails, nothing is pushed and I get a notification.
 
 The additions are kept in their own files where possible, and this page lives in `.github/` so it never conflicts with the upstream README.
 
@@ -63,6 +63,7 @@ The additions are kept in their own files where possible, and this page lives in
 
 More is planned for this fork. The open items so far:
 
+- Make every widget reachable when a stack is taller than the window.
 - Keep HTML widgets loaded when you open a new chat. Today that reloads them.
 - Translate the widget settings. They show in English in every language.
 - Measure the desktop app itself, not only the browser.
