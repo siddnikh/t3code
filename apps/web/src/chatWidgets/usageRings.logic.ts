@@ -7,7 +7,6 @@ import {
   collectLimitAccounts,
   type LimitPresentations,
   planUsageWindows,
-  providersWithLimits,
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
@@ -120,14 +119,13 @@ export function collectUsageSubscriptions(
   const unread = new Map<string, UsageSubscription>();
   for (const [environmentId, presentation] of presentations) {
     const providers = presentation.serverConfig?.providers ?? [];
-    const withLimits = new Set(providersWithLimits(providers));
     for (const provider of providers) {
       if (!provider.enabled || !provider.installed || provider.availability === "unavailable") {
         continue;
       }
       const limits: ServerProviderUsageLimits | undefined = provider.usageLimits;
       // Readable limits are already listed above, as the account they belong to.
-      if (withLimits.has(provider) && limits && limitsNotice(limits) === null) continue;
+      if (limits && limitsNotice(limits) === null) continue;
       const signedOut = provider.auth.status === "unauthenticated";
       if (limits?.unavailable?.reason === "unsupported" && !signedOut) continue;
       if (!SUBSCRIPTION_DRIVERS.has(provider.driver) && limits === undefined) continue;
