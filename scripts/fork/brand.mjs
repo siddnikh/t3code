@@ -34,7 +34,10 @@ const edit = (file, edits) => {
 
 edit("scripts/build-desktop-artifact.ts", [
   [`const DESKTOP_APP_ID = "com.t3tools.t3code";`, `const DESKTOP_APP_ID = "${APP_ID}";`],
-  [`? "T3 Code (Nightly)"\n    : (desktopPackageJson.productName ?? "T3 Code")`, `? "${APP_NAME}"\n    : "${APP_NAME}"`],
+  [
+    `? "T3 Code (Nightly)"\n    : (desktopPackageJson.productName ?? "T3 Code")`,
+    `? "${APP_NAME}"\n    : "${APP_NAME}"`,
+  ],
   [`artifactName: "T3-Code-`, `copyright: "${NOTICE}",\n    artifactName: "${APP_NAME}-`],
   [`[target, "zip"]`, `[target]`],
   [`"T3 Code connects to devices`, `"${APP_NAME} connects to devices`],
@@ -74,7 +77,10 @@ edit("scripts/build-desktop-artifact.ts", [
   ],
   // macOS files the app's encryption key under this name. Sharing the official app's entry would
   // block startup on a password prompt.
-  [`    name: "t3code",\n    version: appVersion,\n    buildVersion`, `    name: "${PROFILE}",\n    version: appVersion,\n    buildVersion`],
+  [
+    `    name: "t3code",\n    version: appVersion,\n    buildVersion`,
+    `    name: "${PROFILE}",\n    version: appVersion,\n    buildVersion`,
+  ],
   [`homepage: "https://t3.codes"`, `homepage: "${REPOSITORY}"`],
   [`author: "T3 Tools"`, `author: "siddnikh"`],
   [`      "T3 Code is an open-source desktop app for coding agents. `, `      "${NOTICE} `],
