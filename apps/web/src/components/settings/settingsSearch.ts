@@ -456,7 +456,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/widgets",
     searchTerms: [
       msg(
-        "widgets gutter side left right clock thread usage limits rings subscriptions waiting agents focus timer pomodoro notes pull requests scheduled custom html",
+        "widgets library categories agent pulse limits gutter side left right clock thread usage limits rings subscriptions waiting agents focus timer pomodoro notes pull requests scheduled custom html",
       ),
     ],
   },

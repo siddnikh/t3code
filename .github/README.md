@@ -12,11 +12,11 @@ I'm [siddnikh](https://github.com/siddnikh). I like to stay on one screen and st
 
 A wide window leaves empty space on both sides of the chat. This fork puts widgets there.
 
-- **Built in:** threads waiting on you, running agents, usage limits for every subscription as concentric rings, the current thread, linked pull requests, upcoming scheduled tasks, a focus timer, quick notes, and a clock.
+- **Built in:** threads waiting on you, running agents, usage limits for every subscription as concentric rings, the current thread, linked pull requests, upcoming scheduled tasks, a focus timer, quick notes, a clock, agent pulse, and the open provider's limits.
 - **Your own, as JSON:** a small file that lists what to show. The app draws it itself, so it is almost free. [Agent pulse](../docs/user/chat-widgets/agent-pulse.json) and [Limits](../docs/user/chat-widgets/limits.json) are examples.
 - **Your own, as HTML:** for buttons and your own logic, in a sandboxed page whose network requests are blocked. It is still code, so only add ones you trust. [Focus timer](../docs/user/chat-widgets/focus-timer.html) is an example.
 
-They are off until you add them in **Settings → Widgets**, which shows a preview of each and where it will sit. They hide when the window is too narrow or another panel needs the room, and they never squeeze the chat. They stay loaded while you open and switch chats, so a running timer keeps running, and a stack taller than the window scrolls. How to write one: [Chat widgets](../docs/user/chat-widgets.md).
+They are off until you add them from the library in **Settings → Widgets**, which groups them by category, previews each one, and adds it to the left or right in one click. They hide when the window is too narrow or another panel needs the room, and they never squeeze the chat. They stay loaded while you open and switch chats, so a running timer keeps running, and a stack taller than the window scrolls. How to write one: [Chat widgets](../docs/user/chat-widgets.md).
 
 ### Theme gallery
 

@@ -14,13 +14,19 @@ import {
   CheckIcon,
   XIcon,
 } from "lucide-react";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 
-import { builtInChatWidgets } from "~/chatWidgets/builtInWidgets";
+import {
+  builtInChatWidgets,
+  CHAT_WIDGET_CATEGORIES,
+  type ChatWidgetCategory,
+  chatWidgetCategoryNames,
+} from "~/chatWidgets/builtInWidgets";
 import { useEnvironmentWidgets } from "~/chatWidgets/environmentWidgets";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SettingResetButton, SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -37,6 +43,7 @@ interface WidgetChoice {
   readonly name: string;
   readonly description: string;
   readonly preview: ReactNode;
+  readonly category: ChatWidgetCategory;
 }
 
 export function ChatWidgetSettings() {
@@ -45,23 +52,26 @@ export function ChatWidgetSettings() {
   const searchableSetting = useSearchableSetting();
   const layout = useClientSettings((settings) => settings.chatWidgetLayout);
   const customWidgets = useEnvironmentWidgets();
+  const [filter, setFilter] = useState<ChatWidgetCategory | "all">("all");
 
   const choices: ReadonlyArray<WidgetChoice> = [
     ...BuiltInChatWidgetId.literals.map((id) => ({
       ref: `builtin:${id}`,
       name: m(builtInChatWidgets[id].name),
       description: m(builtInChatWidgets[id].description),
+      category: builtInChatWidgets[id].category,
       preview: <ChatWidgetPreview id={id} />,
     })),
     ...customWidgets.map((widget) => ({
       ref: `custom:${widget.id}`,
       name: widget.name,
       description: gt`Your own widget, from the widgets folder.`,
+      category: "custom" as const,
       preview:
         widget.view === undefined ? (
           <p className="text-muted-foreground text-xs">{gt`HTML widgets have no preview.`}</p>
         ) : (
-          <ChatWidgetViewPreview widget={widget} view={widget.view} />
+          <ChatWidgetViewPreview name={widget.name} view={widget.view} />
         ),
     })),
   ];
@@ -106,7 +116,7 @@ export function ChatWidgetSettings() {
         </div>
         {refs.length === 0 ? (
           <p className="text-muted-foreground text-xs">
-            {gt`Nothing here yet. Add a widget from the list below.`}
+            {gt`Nothing here yet. Add a widget from the library below.`}
           </p>
         ) : (
           <ol className="flex flex-col gap-1">
@@ -196,7 +206,7 @@ export function ChatWidgetSettings() {
         className="flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3 text-card-foreground"
       >
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h3 className="truncate font-medium text-sm">{choice.name}</h3>
+          <h4 className="truncate font-medium text-sm">{choice.name}</h4>
           <p className="text-muted-foreground text-xs">{choice.description}</p>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-md bg-muted/50 p-2">
@@ -270,11 +280,48 @@ export function ChatWidgetSettings() {
         </div>
       </SettingsSection>
       <SettingsSection
-        title={gt`All widgets`}
+        title={gt`Widget library`}
         variant="plain"
-        description={gt`To add your own, put files in the widgets folder next to the themes folder.`}
+        description={gt`A widget loads and runs only while it is on a side.`}
       >
-        <ul className="grid min-w-0 gap-3 sm:grid-cols-2">{choices.map(renderCard)}</ul>
+        <ToggleGroup
+          aria-label={gt`Widget category`}
+          className="max-w-full flex-wrap"
+          value={[filter]}
+          onValueChange={(next) => {
+            const selected = (["all", ...CHAT_WIDGET_CATEGORIES] as const).find(
+              (category) => category === next[0],
+            );
+            if (selected) setFilter(selected);
+          }}
+        >
+          <Toggle value="all">{gt`All`}</Toggle>
+          {CHAT_WIDGET_CATEGORIES.map((category) => (
+            <Toggle key={category} value={category}>
+              {m(chatWidgetCategoryNames[category])}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+        {CHAT_WIDGET_CATEGORIES.filter((category) => filter === "all" || filter === category).map(
+          (category) => {
+            const inCategory = choices.filter((choice) => choice.category === category);
+            return (
+              <section key={category} className="mt-4 flex min-w-0 flex-col gap-2">
+                <h3 className="font-medium text-muted-foreground text-xs">
+                  {m(chatWidgetCategoryNames[category])}
+                </h3>
+                {category === "custom" ? (
+                  <p className="text-muted-foreground text-xs">
+                    {inCategory.length === 0
+                      ? gt`None yet. Put a widget file in the widgets folder next to the themes folder, or ask an agent to write one.`
+                      : gt`Files from the widgets folder next to the themes folder.`}
+                  </p>
+                ) : null}
+                <ul className="grid min-w-0 gap-3 sm:grid-cols-2">{inCategory.map(renderCard)}</ul>
+              </section>
+            );
+          },
+        )}
       </SettingsSection>
     </SettingsPageContainer>
   );

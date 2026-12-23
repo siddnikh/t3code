@@ -4,7 +4,7 @@ On a wide window, the chat leaves empty space on its left and right. Chat widget
 
 ## Turn on widgets
 
-Open **Settings → Widgets**, or search for **Chat widgets** in the command palette, and add widgets to the left or right side. Each side holds up to six. Your arrangement is saved per device or browser.
+Open **Settings → Widgets**, or search for **Chat widgets** in the command palette, and add widgets from the library to the left or right side. The library is grouped by category, shows a preview of each widget, and can be filtered. Each side holds up to six. Your arrangement is saved per device or browser.
 
 No widgets are on by default. Widgets never push or narrow the chat: they hide while the window is too narrow or another panel needs the space. When a stack is taller than the window, scroll with the pointer over one of its widgets, or press Tab until the stack is outlined and use the arrow keys. Otherwise, scrolling over widgets scrolls the chat.
 
@@ -15,6 +15,8 @@ No widgets are on by default. Widgets never push or narrow the chat: they hide w
 | Waiting on you | Threads that need an answer or an approval. Click one to open it |
 | Running agents | Threads working now, and how long each has been going            |
 | Usage limits   | A ring for every subscription across your connected machines     |
+| Agent pulse    | How many threads are running or waiting, and this thread's state |
+| Limits         | Bars for what is left on the open thread's provider only         |
 | Thread         | The open thread's status, model, and branch                      |
 | Pull requests  | Open pull requests linked to your threads, with their checks     |
 | Coming up      | The next scheduled tasks                                         |
@@ -28,7 +30,7 @@ The focus timer keeps its time when you switch threads, hide the widget, or relo
 
 ## Write your own widget
 
-A custom widget is one file in the `widgets` folder next to `themes` on your primary environment, meaning the server serving your web app or the desktop app's local environment: `~/.t3/userdata/widgets/` (or `widgets/` under your custom state directory). A development build uses its own folder: `~/.t3/dev/widgets/`, or `.t3/userdata/widgets/` inside a linked Git worktree. The widget then appears under **Add widget**, and saving the file again updates it. Widgets from remote connections are not listed. Neither are symlinked files, files past the first 32, or files past 2 MB in total. You can also ask an agent running on that machine to write one for you.
+A custom widget is one file in the `widgets` folder next to `themes` on your primary environment, meaning the server serving your web app or the desktop app's local environment: `~/.t3/userdata/widgets/` (or `widgets/` under your custom state directory). A development build uses its own folder: `~/.t3/dev/widgets/`, or `.t3/userdata/widgets/` inside a linked Git worktree. The widget then appears in the library under **Your widgets**, and saving the file again updates it. Widgets from remote connections are not listed. Neither are symlinked files, files past the first 32, or files past 2 MB in total. You can also ask an agent running on that machine to write one for you.
 
 There are two kinds:
 
@@ -140,7 +142,7 @@ Include scripts, styles, images, and fonts in the file itself. Fonts must be `da
 
 ## Examples
 
-Copy any of these into your `widgets` folder:
+These are in the library already, so you don't need the files to use them. The library's Focus timer is built into the app and replaces the HTML one. Copy a file into your `widgets` folder under a new name as a starting point for your own:
 
 - [Focus timer](./chat-widgets/focus-timer.html) is an interactive 25/5 minute pomodoro that keeps time while hidden.
 - [Agent pulse](./chat-widgets/agent-pulse.json) shows how many threads are running or waiting, and the current thread's status.

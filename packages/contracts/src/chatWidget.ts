@@ -25,7 +25,9 @@ export type EnvironmentWidgetId = typeof EnvironmentWidgetId.Type;
 export const BuiltInChatWidgetId = Schema.Literals([
   "waiting",
   "agents",
+  "agent-pulse",
   "usage",
+  "limits",
   "thread",
   "pull-requests",
   "scheduled",

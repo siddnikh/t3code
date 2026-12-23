@@ -1,10 +1,14 @@
-import type { BuiltInChatWidgetId, ChatWidgetSnapshot } from "@t3tools/contracts/chatWidget";
+import type {
+  BuiltInChatWidgetId,
+  ChatWidgetSnapshot,
+  ChatWidgetView,
+} from "@t3tools/contracts/chatWidget";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentWidget } from "@t3tools/contracts/chatWidget";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
-import ClockWidget from "./ClockWidget";
+import { type BundledViewWidgetId, useBundledWidgetView } from "./bundledViews";
+import { ClockView } from "./ClockView";
 import DataWidget from "./DataWidget";
 import { NotesView } from "./NotesView";
 import { PullRequestsView } from "./PullRequestsView";
@@ -133,17 +137,25 @@ export default function ChatWidgetPreview({ id }: { readonly id: BuiltInChatWidg
     case "notes":
       return <NotesView text={gt`Ask about the staging keys.`} onChange={noop} />;
     case "clock":
-      return <ClockWidget threadRef={null} />;
+      return <ClockView iso={new Date(now).toISOString()} />;
+    case "agent-pulse":
+    case "limits":
+      return <BundledViewPreview id={id} />;
   }
 }
 
-/** A file widget the app draws itself, filled with a made-up thread. */
+function BundledViewPreview({ id }: { readonly id: BundledViewWidgetId }) {
+  const { name, view } = useBundledWidgetView(id);
+  return <ChatWidgetViewPreview name={name} view={view} />;
+}
+
+/** A widget drawn from a view, filled with a made-up thread. */
 export function ChatWidgetViewPreview({
-  widget,
+  name,
   view,
 }: {
-  readonly widget: EnvironmentWidget;
-  readonly view: NonNullable<EnvironmentWidget["view"]>;
+  readonly name: string;
+  readonly view: ChatWidgetView;
 }) {
   const gt = useGT();
   const snapshot: ChatWidgetSnapshot = {
@@ -161,5 +173,5 @@ export function ChatWidgetViewPreview({
     usage: [{ label: gt`Weekly`, usedPercent: 62, resetsAt: null }],
     activity: { running: 2, waiting: 1 },
   };
-  return <DataWidget name={widget.name} view={view} snapshot={snapshot} threadRef={null} />;
+  return <DataWidget name={name} view={view} snapshot={snapshot} threadRef={null} />;
 }
