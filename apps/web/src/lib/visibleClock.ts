@@ -16,6 +16,20 @@ if (typeof window !== "undefined") {
   }
 }
 
+/** Whether `view` is shown: its document is visible and, for this window, desktop has not hidden it. */
+export function windowShown(view: Window): boolean {
+  return (
+    view.document.visibilityState === "visible" &&
+    !(desktopWindowHidden && typeof window !== "undefined" && view === window)
+  );
+}
+
+/** Calls `listener` when desktop hides or shows this window; `visibilitychange` misses that. */
+export function subscribeDesktopWindowHidden(listener: () => void): () => void {
+  desktopWindowHiddenListeners.add(listener);
+  return () => desktopWindowHiddenListeners.delete(listener);
+}
+
 /**
  * `clock`, subscribed only while `view`'s document is visible. Browsers only
  * throttle hidden timers, so without this a minimized window or background
@@ -33,9 +47,7 @@ export function visibleClock<A>(clock: ClockStore<A>, view: Window): ClockStore<
   const store: ClockStore<A> = {
     getSnapshot: clock.getSnapshot,
     subscribe: (listener) => {
-      const visible = () =>
-        view.document.visibilityState === "visible" &&
-        !(desktopWindowHidden && typeof window !== "undefined" && view === window);
+      const visible = () => windowShown(view);
       let stop = visible() ? clock.subscribe(listener) : undefined;
       const sync = () => {
         if (visible() && stop === undefined) {

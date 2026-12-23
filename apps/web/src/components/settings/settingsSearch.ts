@@ -448,6 +448,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("dev nightly latest channel artwork pill label hide none")],
   },
   {
+    id: "chat-widgets",
+    title: msg("Chat widgets"),
+    to: "/settings/appearance",
+    searchTerms: [msg("gutter side panel clock thread usage limits pomodoro custom html")],
+  },
+  {
     id: "interface-font",
     title: msg("Interface font"),
     to: "/settings/appearance",

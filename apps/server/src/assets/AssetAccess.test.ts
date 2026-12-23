@@ -2036,6 +2036,55 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
     ),
   );
 
+  it.effect("serves environment widgets sandboxed, and only with a valid manifest", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const shared = yield* Layer.build(
+          Layer.mergeAll(layerTest, Layer.succeed(Orchestrator.OrchestratorV2, orchestrator)),
+        );
+        yield* Effect.gen(function* () {
+          const config = yield* ServerConfig.ServerConfig;
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* fs.makeDirectory(config.environmentWidgetsDir, { recursive: true });
+          const html = `<meta name="t3-widget" content='{"name":"Clock"}'><p>12:00</p>`;
+          yield* fs.writeFileString(path.join(config.environmentWidgetsDir, "clock.html"), html);
+          yield* fs.writeFileString(
+            path.join(config.environmentWidgetsDir, "plain.html"),
+            "<p>x</p>",
+          );
+
+          const { handler, dispose } = HttpRouter.toWebHandler(
+            layerAssetRoute.pipe(Layer.provideMerge(Layer.succeedContext(shared))),
+            { disableLogger: true },
+          );
+          yield* Effect.addFinalizer(() => Effect.promise(dispose));
+          const fetchWidget = Effect.fnUntraced(function* (widgetId: string) {
+            const issued = yield* issueAssetUrl({
+              resource: { _tag: "environment-widget", widgetId },
+            });
+            return yield* Effect.promise(() =>
+              handler(new Request(`http://localhost${issued.relativeUrl}`)),
+            );
+          });
+
+          const served = yield* fetchWidget("clock");
+          expect(served.status).toBe(200);
+          expect(served.headers.get("content-type")).toBe("text/html; charset=utf-8");
+          expect(served.headers.get("content-security-policy")).toBe(
+            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:",
+          );
+          expect(served.headers.get("x-content-type-options")).toBe("nosniff");
+          expect(served.headers.get("cache-control")).toBe("private, no-store");
+          expect(yield* Effect.promise(() => served.text())).toBe(html);
+
+          expect((yield* fetchWidget("plain")).status).toBe(404);
+        }).pipe(Effect.provide(shared));
+      }),
+    ),
+  );
+
   it.effect(
     "revalidates file-preview CSS dependencies by content hash through the signed asset route",
     () =>

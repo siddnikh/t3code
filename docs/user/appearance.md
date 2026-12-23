@@ -16,6 +16,10 @@ To replace the desktop interface with your own build or try live edits, see [Cus
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
 
+## Chat widgets
+
+On wide windows, the space beside the chat can hold a clock, thread details, usage limits, or your own widgets. See [Chat widgets](./chat-widgets.md).
+
 ## Math
 
 Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.

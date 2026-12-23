@@ -1,0 +1,91 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="t3-widget" content='{"name":"Agent pulse"}' />
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    padding: 12px;
+    color: var(--foreground, CanvasText);
+    font:
+      13px/1.4 system-ui,
+      sans-serif;
+  }
+  #counts {
+    display: flex;
+    gap: 24px;
+  }
+  strong {
+    display: block;
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+  }
+  .muted {
+    color: var(--muted-foreground, GrayText);
+  }
+  #thread {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border, GrayText);
+  }
+  #dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted-foreground, GrayText);
+  }
+  #dot[data-status="running"] {
+    background: var(--primary, CanvasText);
+  }
+  #dot[data-status="waiting"] {
+    background: var(--warning, CanvasText);
+  }
+  #dot[data-status="error"] {
+    background: var(--destructive, CanvasText);
+  }
+  #title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #dot {
+      transition: background-color 0.3s;
+    }
+  }
+</style>
+<body>
+  <div id="counts">
+    <div><strong id="running">0</strong><span class="muted">Running</span></div>
+    <div><strong id="waiting">0</strong><span class="muted">Waiting</span></div>
+  </div>
+  <div id="thread">
+    <span id="dot" aria-hidden="true"></span>
+    <span id="title" dir="auto">No thread open</span>
+    <span id="status" class="muted"></span>
+  </div>
+  <script>
+    const statusLabels = { idle: "Idle", running: "Running", waiting: "Waiting", error: "Error" };
+    const byId = (id) => document.getElementById(id);
+
+    t3widget.onSnapshot(({ appearance, palette, thread, activity }) => {
+      const root = document.documentElement.style;
+      document.body.style.colorScheme = appearance;
+      for (const [name, value] of Object.entries(palette)) root.setProperty(`--${name}`, value);
+
+      byId("running").textContent = activity.running;
+      byId("waiting").textContent = activity.waiting;
+      byId("title").textContent = thread ? thread.title : "No thread open";
+      byId("status").textContent = thread ? statusLabels[thread.status] : "";
+      byId("dot").dataset.status = thread ? thread.status : "idle";
+    });
+  </script>
+</body>
