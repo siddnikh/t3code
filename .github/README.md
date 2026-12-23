@@ -18,6 +18,12 @@ A wide window leaves empty space on both sides of the chat. This fork puts widge
 
 They are off until you add them in **Settings → Appearance → Chat widgets**. They hide when the window is too narrow or another panel needs the room, and they never squeeze the chat. How to write one: [Chat widgets](../docs/user/chat-widgets.md).
 
+### Theme gallery
+
+**Settings → Appearance** opens with a card for each of my themes, showing a screenshot. Choosing one switches to it. The screenshots are read from your own themes folder, as `<id>.preview.png` beside the theme file, and none are part of this repository. Any published theme with a screenshot gets a card. How to set one up: [Theme gallery](../docs/user/appearance.md#theme-gallery).
+
+Its memory cost has not been measured. Screenshots are fetched only while the settings page is open.
+
 ## What it costs, and what you get back
 
 Approximate, measured on one Intel Mac mini with a production build in headless Chromium at 1920 × 1400, on an idle thread. Each figure is the middle of three runs. The desktop app was not measured separately.

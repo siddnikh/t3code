@@ -250,9 +250,29 @@ export function findThemeBackground(
   themesDir: string,
   themeId: string,
   entries?: ReadonlySet<string>,
-): { readonly path: string; readonly revision: string } | null {
+): ThemeImage | null {
+  return findThemeImage(themesDir, themeId, entries);
+}
+
+/** The picker screenshot, `<id>.preview.<extension>`, under the same rules as a background. */
+export function findThemePreview(
+  themesDir: string,
+  themeId: string,
+  entries?: ReadonlySet<string>,
+): ThemeImage | null {
+  // Ids have no dots, so this cannot be another theme's background.
+  return findThemeImage(themesDir, `${themeId}.preview`, entries);
+}
+
+type ThemeImage = { readonly path: string; readonly revision: string };
+
+function findThemeImage(
+  themesDir: string,
+  stem: string,
+  entries: ReadonlySet<string> | undefined,
+): ThemeImage | null {
   for (const extension of THEME_BACKGROUND_EXTENSIONS) {
-    const name = `${themeId}.${extension}`;
+    const name = `${stem}.${extension}`;
     if (entries !== undefined && !entries.has(name)) continue;
     // Native separators: the asset route refuses a path that differs from its canonical form.
     const filePath = NodePath.join(themesDir, name);
@@ -340,7 +360,13 @@ export const readPublishedThemes = Effect.fn(function* (
     }
 
     const background = findThemeBackground(themesDir, id, entryNames);
-    themes.push({ id, ...file, ...(background ? { background: background.revision } : {}) });
+    const preview = findThemePreview(themesDir, id, entryNames);
+    themes.push({
+      id,
+      ...file,
+      ...(background ? { background: background.revision } : {}),
+      ...(preview ? { preview: preview.revision } : {}),
+    });
   }
   if (listedFileMissing) yield* onPathMissing;
   return themes;
