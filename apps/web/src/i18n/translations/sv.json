@@ -10900,7 +10900,7 @@
   "9a76dc8c66db046b": "Hur mycket temats bakgrund och animationer rör sig.",
   "56e943cc4499ef60": "Temat har ingen livligare bakgrund, så Livlig ser ut som Lugn.",
   "d5a3b0dc92a9c2b6": "Temat har ingen stillbild, så Stilla visar den lugna bakgrunden.",
-  "9859e8dec082fe34": "Temat har en bakgrund. Stilla stoppar dess animationer.",
+  "f89f63dc42969697": "Stilla stoppar temats animationer. Inget annat skiljer nivåerna åt.",
   "dc855fa97b04139e": "Temat ser likadant ut på alla nivåer.",
   "c575cdcb086c47da": "Återställ temats rörelse till standard",
   "105b517d6f26eedd": ["Använd ", ["label"], " i ljust läge"],

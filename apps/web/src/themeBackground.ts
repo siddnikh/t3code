@@ -2,18 +2,14 @@ import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ThemeBackgroundVariant } from "@t3tools/contracts/server";
+import type { ThemeMotion } from "@t3tools/contracts/settings";
 
-import {
-  getClientSettingsHydrationStatusSnapshot,
-  subscribeClientSettingsHydration,
-} from "./hooks/useSettings";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";
 import { localEnvironmentIdAtom } from "./state/primaryEnvironment";
 import { themeServerEnvironmentThemesAtom } from "./state/server";
 import { environmentSession } from "./state/session";
 import { getCustomThemes } from "./themePalette";
-import { getThemeMotion, REDUCED_MOTION_QUERY, subscribeThemeMotion } from "./themeMotion";
 
 const THEME_BACKGROUND_VARIABLE = "--theme-background-image";
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
@@ -21,6 +17,8 @@ const RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 // The editor's draft preview replaces the root's theme id, so retries track this instead.
 let appliedThemeId: string | undefined;
 let shownKey: string | null = null;
+// Null until the saved level has been read. Set from outside: importing settings here is a cycle.
+let motion: ThemeMotion | null = null;
 // Whose image is on screen or loading, so another variant of it can replace it in place.
 let shownThemeKey: string | null = null;
 let loading: AbortController | null = null;
@@ -75,14 +73,9 @@ function chooseBackground(themeId: string) {
     ?.find((candidate) => candidate.id === themeId);
   if (!theme) return null;
   // Fetching before the saved level is read could download a file that is then not wanted.
-  if (
-    (theme.backgroundStill ?? theme.backgroundLively) !== undefined &&
-    getClientSettingsHydrationStatusSnapshot() === "pending" &&
-    !window.matchMedia?.(REDUCED_MOTION_QUERY).matches
-  ) {
+  if (motion === null && (theme.backgroundStill ?? theme.backgroundLively) !== undefined) {
     return null;
   }
-  const motion = getThemeMotion();
   if (motion === "still" && theme.backgroundStill !== undefined) {
     return { variant: "still" as const, revision: theme.backgroundStill };
   }
@@ -145,6 +138,13 @@ export function applyThemeBackground(themeId: string | undefined): void {
   load();
 }
 
+/** The motion level that picks the file, swapping the shown one if it differs. */
+export function setThemeBackgroundMotion(next: ThemeMotion | null): void {
+  if (next === motion) return;
+  motion = next;
+  applyThemeBackground(appliedThemeId);
+}
+
 /**
  * A new image revision does not change the palette, so it does not repaint the theme.
  * Coming back online retries a download that failed; a shown image is left alone.
@@ -152,13 +152,9 @@ export function applyThemeBackground(themeId: string | undefined): void {
 export function startThemeBackground(): () => void {
   const reapply = () => applyThemeBackground(appliedThemeId);
   const unsubscribe = subscribeAtomChanges(themeServerEnvironmentThemesAtom, reapply);
-  const unsubscribeMotion = subscribeThemeMotion(reapply);
-  const unsubscribeHydration = subscribeClientSettingsHydration(reapply);
   window.addEventListener("online", reapply);
   return () => {
     unsubscribe();
-    unsubscribeMotion();
-    unsubscribeHydration();
     window.removeEventListener("online", reapply);
     loading?.abort();
     loading = null;

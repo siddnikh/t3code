@@ -11156,7 +11156,7 @@
   "9a76dc8c66db046b": "Cuánto se mueven el fondo y las animaciones de este tema.",
   "56e943cc4499ef60": "Este tema no tiene un fondo más animado, así que Animado se ve igual que Calmado.",
   "d5a3b0dc92a9c2b6": "Este tema no tiene un fondo inmóvil, así que Inmóvil muestra el calmado.",
-  "9859e8dec082fe34": "Este tema tiene un solo fondo. Inmóvil detiene sus animaciones.",
+  "f89f63dc42969697": "Inmóvil detiene las animaciones de este tema. Nada más cambia entre niveles.",
   "dc855fa97b04139e": "Este tema se ve igual en todos los niveles.",
   "c575cdcb086c47da": "Restablecer el movimiento del tema",
   "105b517d6f26eedd": ["Usar el modo claro de ", ["label"]],

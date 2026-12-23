@@ -10626,7 +10626,7 @@
   "9a76dc8c66db046b": "How much this theme’s background and animations move.",
   "56e943cc4499ef60": "This theme has no livelier background, so Lively looks the same as Calm.",
   "d5a3b0dc92a9c2b6": "This theme has no still background, so Still shows the Calm one.",
-  "9859e8dec082fe34": "This theme has one background. Still stops its animations.",
+  "f89f63dc42969697": "Still stops this theme’s animations. Nothing else changes between levels.",
   "dc855fa97b04139e": "This theme looks the same at every level.",
   "c575cdcb086c47da": "Reset theme motion to default",
   "105b517d6f26eedd": ["Use ", ["label"], " light mode"],

@@ -11410,7 +11410,7 @@
   "9a76dc8c66db046b": "Wie stark sich Hintergrund und Animationen dieses Themes bewegen.",
   "56e943cc4499ef60": "Dieses Theme hat keinen lebhafteren Hintergrund, daher sieht „Lebhaft“ wie „Ruhig“ aus.",
   "d5a3b0dc92a9c2b6": "Dieses Theme hat keinen unbewegten Hintergrund, daher zeigt „Ruhend“ den ruhigen.",
-  "9859e8dec082fe34": "Dieses Theme hat einen Hintergrund. „Ruhend“ stoppt seine Animationen.",
+  "f89f63dc42969697": "„Ruhend“ stoppt die Animationen dieses Themes. Sonst ändert sich zwischen den Stufen nichts.",
   "dc855fa97b04139e": "Dieses Theme sieht auf jeder Stufe gleich aus.",
   "c575cdcb086c47da": "Theme-Bewegung auf Standard zurücksetzen",
   "105b517d6f26eedd": ["Hellen Modus von ", ["label"], " verwenden"],

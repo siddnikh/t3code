@@ -45,7 +45,7 @@ export function ThemeMotionSection() {
         all: gt`How much this theme’s background and animations move.`,
         "no-lively": gt`This theme has no livelier background, so Lively looks the same as Calm.`,
         "no-still": gt`This theme has no still background, so Still shows the Calm one.`,
-        animations: gt`This theme has one background. Still stops its animations.`,
+        animations: gt`Still stops this theme’s animations. Nothing else changes between levels.`,
         none: gt`This theme looks the same at every level.`,
       }[reach];
   const stop = STOPS.indexOf(themeMotion);

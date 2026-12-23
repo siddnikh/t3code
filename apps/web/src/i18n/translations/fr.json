@@ -11219,7 +11219,7 @@
   "9a76dc8c66db046b": "L’ampleur des mouvements du fond et des animations de ce thème.",
   "56e943cc4499ef60": "Ce thème n’a pas de fond plus vif, Vif est donc identique à Calme.",
   "d5a3b0dc92a9c2b6": "Ce thème n’a pas de fond immobile, Immobile affiche donc le fond calme.",
-  "9859e8dec082fe34": "Ce thème n’a qu’un seul fond. Immobile arrête ses animations.",
+  "f89f63dc42969697": "Immobile arrête les animations de ce thème. Rien d’autre ne change d’un niveau à l’autre.",
   "dc855fa97b04139e": "Ce thème est identique à tous les niveaux.",
   "c575cdcb086c47da": "Rétablir le mouvement du thème par défaut",
   "105b517d6f26eedd": ["Utiliser ", ["label"], " en mode clair"],

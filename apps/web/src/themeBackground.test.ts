@@ -13,20 +13,6 @@ vi.mock(import("./state/primaryEnvironment"), async () => {
   const { Atom } = await import("effect/reactivity");
   return { localEnvironmentIdAtom: Atom.make(EnvironmentId.make("host")) } as never;
 });
-const motion = vi.hoisted(() => ({ level: "calm", listeners: new Set<() => void>() }));
-vi.mock(
-  import("./hooks/useSettings"),
-  () =>
-    ({
-      getClientSettings: () => ({ themeMotion: motion.level }),
-      subscribeClientSettings: (listener: () => void) => {
-        motion.listeners.add(listener);
-        return () => motion.listeners.delete(listener);
-      },
-      getClientSettingsHydrationStatusSnapshot: () => "ready",
-      subscribeClientSettingsHydration: () => () => {},
-    }) as never,
-);
 vi.mock(import("./state/server"), async () => {
   const { Atom } = await import("effect/reactivity");
   return {
@@ -53,7 +39,11 @@ vi.mock(
     }) as never,
 );
 
-import { applyThemeBackground, startThemeBackground } from "./themeBackground";
+import {
+  applyThemeBackground,
+  setThemeBackgroundMotion,
+  startThemeBackground,
+} from "./themeBackground";
 import { assetEnvironment } from "./state/assets";
 import { invalidateCustomThemes } from "./themePalette";
 
@@ -62,17 +52,12 @@ const image = new Blob(["image"], { type: "image/png" });
 const offline = () => Promise.reject(new TypeError("Failed to fetch"));
 const loaded = async () => ({ ok: true, blob: async () => image });
 
-function setup(storage: Record<string, string> = {}, reducedMotion = false) {
+function setup(storage: Record<string, string> = {}) {
   vi.useFakeTimers();
-  motion.level = "calm";
+  setThemeBackgroundMotion("calm");
   const properties = new Map<string, string>();
   const browser = Object.assign(new EventTarget(), {
     localStorage: { getItem: (key: string) => storage[key] ?? null },
-    matchMedia: () => ({
-      matches: reducedMotion,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }),
   });
   vi.stubGlobal("window", browser);
   invalidateCustomThemes();
@@ -135,37 +120,35 @@ describe("theme backgrounds", () => {
   it("loads only the file for the motion level, keeping the old one until it arrives", async () => {
     using t = setup();
     t.fetchBackground.mockImplementation(loaded);
-    const setMotion = async (level: string) => {
-      motion.level = level;
-      for (const listener of motion.listeners) listener();
-      await vi.advanceTimersByTimeAsync(0);
-    };
-    const variants = () => query.mock.calls.length;
     query.mockClear();
 
     applyThemeBackground("nightfall");
     await vi.advanceTimersByTimeAsync(0);
     const calm = t.properties.get(BACKGROUND);
     // The theme has no lively file, so the calm one already shown is the right one.
-    await setMotion("lively");
+    setThemeBackgroundMotion("lively");
     expect(t.fetchBackground).toHaveBeenCalledTimes(1);
 
-    motion.level = "still";
-    for (const listener of motion.listeners) listener();
+    setThemeBackgroundMotion("still");
     expect(t.properties.get(BACKGROUND)).toBe(calm);
     await vi.advanceTimersByTimeAsync(0);
     expect(t.fetchBackground).toHaveBeenCalledTimes(2);
     expect(t.properties.get(BACKGROUND)).not.toBe(calm);
-    expect(variants()).toBe(2);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
-  it("uses the still file when the system asks for reduced motion", async () => {
-    using t = setup({}, true);
+  it("waits for the saved level before picking among variants", async () => {
+    using t = setup();
     t.fetchBackground.mockImplementation(loaded);
     const createUrl = vi.mocked(assetEnvironment.createUrl);
     createUrl.mockClear();
+    setThemeBackgroundMotion(null);
 
     applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.fetchBackground).not.toHaveBeenCalled();
+
+    setThemeBackgroundMotion("still");
     await vi.advanceTimersByTimeAsync(0);
     expect(createUrl.mock.calls.map(([call]) => call.input.resource)).toEqual([
       { _tag: "environment-theme-background", themeId: "nightfall", variant: "still" },
