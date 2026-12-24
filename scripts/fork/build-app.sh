@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds this fork's Mac app for the Mac it runs on, into release/. GitHub Actions uses it, and it
-# works by hand when GitHub has no Macs free:
+# works by hand:
 #
 #   scripts/fork/build-app.sh && scripts/fork/install.sh --dmg release/*.dmg
 #

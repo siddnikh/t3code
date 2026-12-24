@@ -1,28 +1,22 @@
 name: Fork app
 
 # Builds this fork's Mac app on GitHub's standard runners, which are free for public repositories,
-# and keeps the result in a draft release that only people with write access can see.
+# and publishes it as a public release. The release stays a draft until both kinds of Mac are built.
 # scripts/fork/sync.sh starts it after each push; scripts/fork/install.sh installs the result.
 
 on:
   workflow_dispatch:
-    inputs:
-      arch:
-        description: What to build
-        type: choice
-        options: [both, arm64, x64]
-        default: both
-      attempt:
-        description: Set by the workflow when it retries
-        default: "1"
 
 concurrency:
   group: fork-app
-  cancel-in-progress: ${{ inputs.attempt == '1' }}
+  cancel-in-progress: true
 
 permissions:
-  actions: write
   contents: write
+
+env:
+  TAG: app-${{ github.run_number }}
+  GH_REPO: ${{ github.repository }}
 
 jobs:
   prepare:
@@ -33,8 +27,6 @@ jobs:
       version: ${{ steps.version.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      TAG: app-${{ github.run_number }}
     steps:
       # The app and the servers it talks to compare versions, and it can ask npm for a server that
       # matches its own. So it carries the newest official nightly it contains.
@@ -50,24 +42,34 @@ jobs:
           echo "version=${tag#v}" | tee -a "$GITHUB_OUTPUT"
 
       - name: Create draft release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
+          set -euo pipefail
           gh release view "$TAG" >/dev/null 2>&1 && exit 0
-          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Margin ${GITHUB_SHA::9}" \
-            --notes "Unofficial fork of T3 Code. Built from $GITHUB_SHA on top of ${{ steps.version.outputs.version }}."
+          cat > notes.md <<NOTES
+          **Margin is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code). It is not made, endorsed or supported by T3 Tools.** Report problems with it at https://github.com/$GITHUB_REPOSITORY, not upstream.
 
-  build:
-    name: Build ${{ matrix.arch }}
+          **It is not signed or notarized by Apple.** macOS blocks it the first time you open it. Only continue if you trust this repository: try to open Margin, then choose **Open Anyway** in **System Settings → Privacy & Security**. It does not update itself.
+
+          Download \`Margin-arm64.dmg\` for Apple silicon or \`Margin-x64.dmg\` for Intel. Check a download with \`shasum -a 256 -c Margin-<kind>.dmg.sha256\`.
+
+          Margin opens the same threads as the official app (\`~/.t3\`), so run only one of the two at a time. It can upgrade the threads database, after which an older official app refuses to open it. Back up \`~/.t3\` first.
+
+          Built from $GITHUB_SHA on top of T3 Code $VERSION.
+          NOTES
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Margin ${GITHUB_SHA::9}" \
+            --notes-file notes.md
+
+  build-x64:
+    name: Build x64
     needs: prepare
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: ${{ fromJSON(inputs.arch == 'both' && '["arm64","x64"]' || format('["{0}"]', inputs.arch)) }}
-    runs-on: ${{ matrix.arch == 'arm64' && 'macos-26' || 'macos-26-intel' }}
+    runs-on: macos-26-intel
     timeout-minutes: 90
     env:
+      ARCH: x64
       VERSION: ${{ needs.prepare.outputs.version }}
-      TAG: app-${{ github.run_number }}
-    steps:
+    steps: &build
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -82,19 +84,37 @@ jobs:
         with:
           install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
 
+      - name: Add the Rust target for a cross-build
+        run: |
+          if [ "$ARCH" = arm64 ] && [ "$(uname -m)" != arm64 ]; then
+            rustup target add aarch64-apple-darwin
+          fi
+
       - name: Build app
         run: scripts/fork/build-app.sh
 
-      - name: Check the app opens
+      - name: Check the app
         run: |
           set -euo pipefail
+          want=$ARCH
+          if [ "$want" = x64 ]; then want=x86_64; fi
           mount="$RUNNER_TEMP/dmg"
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/*.dmg
           trap 'hdiutil detach "$mount" -force >/dev/null || true' EXIT
           app="$mount/Margin.app"
           test ! -e "$app/Contents/Resources/app-update.yml"
           codesign --verify --deep "$app"
-          lipo -archs "$app/Contents/MacOS/Margin"
+          # Every binary, native modules and helpers included, must run on the Mac it is for.
+          checked=0 wrong=0
+          while IFS= read -r -d '' file; do
+            archs=$(lipo -archs "$file" 2>/dev/null) || continue
+            checked=$((checked + 1))
+            case " $archs " in *" $want "*) ;; *) echo "$archs: $file"; wrong=1 ;; esac
+          done < <(find "$app" -type f -print0)
+          echo "Checked $checked binaries for $want"
+          test "$checked" -gt 0 && test "$wrong" = 0
+          # A cross-built app cannot run on the Mac that built it.
+          if [ "$ARCH" = arm64 ] && [ "$(uname -m)" != arm64 ]; then exit 0; fi
           node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/launch-check" \
             --executable "$app/Contents/MacOS/Margin"
 
@@ -102,7 +122,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: launch-check-${{ matrix.arch }}
+          name: launch-check-${{ env.ARCH }}
           path: ${{ runner.temp }}/launch-check
           if-no-files-found: ignore
           retention-days: 3
@@ -112,47 +132,75 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          dmg="$RUNNER_TEMP/Margin-${{ matrix.arch }}.dmg"
+          dmg="$RUNNER_TEMP/Margin-$ARCH.dmg"
           mv release/*.dmg "$dmg"
           (cd "$RUNNER_TEMP" && shasum -a 256 "$(basename "$dmg")" > "$dmg.sha256")
-          gh release upload "$TAG" "$dmg" "$dmg.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" "$dmg" "$dmg.sha256" --clobber
 
-  tidy:
-    name: Tidy releases
-    needs: [prepare, build]
-    if: ${{ always() }}
+  build-arm64:
+    name: Build arm64
+    needs: prepare
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      ARCH: arm64
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps: *build
+
+  # GitHub often has no Apple silicon Mac free and cancels the job after 15 minutes.
+  build-arm64-cross:
+    name: Build arm64 on Intel
+    needs: [prepare, build-arm64]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.build-arm64.result != 'success' }}
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    env:
+      ARCH: arm64
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps: *build
+
+  publish:
+    name: Publish
+    needs: [build-x64, build-arm64, build-arm64-cross]
+    if: >-
+      ${{ !cancelled() && needs.build-x64.result == 'success' &&
+      (needs.build-arm64.result == 'success' || needs.build-arm64-cross.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+      CROSS: ${{ needs.build-arm64-cross.result == 'success' }}
     steps:
-      - name: Keep only the newest build for each kind of Mac
+      - name: Publish the release
+        run: |
+          set -euo pipefail
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for name in Margin-{arm64,x64}.dmg{,.sha256}; do
+            grep -qxF "$name" <<<"$assets" || { echo "Missing $name"; exit 1; }
+          done
+          gh release view "$TAG" --json body --jq .body > notes.md
+          if [ "$CROSS" = true ]; then
+            printf '\nThe Apple silicon build was made on an Intel Mac and was not opened before publishing.\n' >> notes.md
+          fi
+          gh release edit "$TAG" --notes-file notes.md --draft=false --latest
+
+  tidy:
+    name: Tidy releases
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # People may be downloading an older build, so the last three published ones stay.
+      - name: Remove old builds and leftover drafts
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPO/releases?per_page=100" --jq '
-            [.[] | select(.draft and (.tag_name | test("^app-[0-9]+$")))]
-            | sort_by(.tag_name | ltrimstr("app-") | tonumber) | reverse
-            | . as $all
-            | (["arm64", "x64"] | map(. as $arch
-                | first($all[] | select(any(.assets[]; .name == "Margin-\($arch).dmg.sha256"))) | .tag_name)) as $keep
-            | $all[] | select(.tag_name as $tag | $keep | index($tag) | not) | .tag_name' |
-            while read -r tag; do gh release delete "$tag" --yes; done
-
-      # GitHub cancels a job after 15 minutes without a free Mac. Ask again for about three hours.
-      - name: Retry builds that never got a Mac
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          (( ${{ inputs.attempt }} < 12 )) || exit 0
-          # A newer build cancelled this one. A retry would take its place in the queue.
-          newer=$(gh api "repos/$GH_REPO/actions/workflows/fork-app.yml/runs?per_page=20" \
-            --jq "[.workflow_runs[] | select(.run_number > $GITHUB_RUN_NUMBER and .status != \"completed\")] | length")
-          (( newer == 0 )) || exit 0
-          gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs" --jq '
-            [.jobs[] | select((.name | startswith("Build ")) and .conclusion == "cancelled" and (.runner_name // "") == "")
-              | .name | ltrimstr("Build ")]
-            | if length == 2 then "both" else .[] end' |
-            while read -r arch; do
-              gh workflow run fork-app.yml --ref "$GITHUB_REF_NAME" -f arch="$arch" -f attempt=$(( ${{ inputs.attempt }} + 1 ))
-            done
+            [.[] | select(.tag_name | test("^app-[0-9]+$"))
+              | . + {number: (.tag_name | ltrimstr("app-") | tonumber)}]
+            | ([.[] | select(.draft | not)] | sort_by(.number) | reverse | .[3:])
+              + [.[] | select(.draft and .number < (env.TAG | ltrimstr("app-") | tonumber))]
+            | .[].tag_name' |
+            while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done

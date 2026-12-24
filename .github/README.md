@@ -28,7 +28,7 @@ Its memory cost has not been measured. A screenshot is downloaded when its card 
 
 The [theme builder skill](../.agents/skills/t3-theme-builder/SKILL.md) turns a reference picture into a theme: animated pixel art, matching colours, and checks for layout, contrast and motion. Point a coding agent at it with a picture. A theme you publish must be an original drawing, and the checks cannot decide that for you, so compare it with your reference yourself.
 
-Themes can ship still, calm and lively versions of their background. A slider under the gallery in **Settings → Appearance** picks which one plays.
+Themes can ship still, calm and lively versions of their background. A slider in **Settings → Appearance** picks which one plays, and **Freeze** beside it holds any theme's wallpaper completely still.
 
 ## What it costs, and what you get back
 
@@ -60,8 +60,8 @@ How it stays light:
 
 The fork builds into its own Mac app, called **Margin**, with its own name and icon. It installs beside the official app and opens the same threads, because both use `~/.t3`. Only one of them can be open at a time.
 
-- **Built for free:** [`fork-app.yml`](./workflows/fork-app.yml) builds it for Apple silicon and Intel on GitHub's standard Mac runners, opens it, and checks that a thread shows. The result is a draft release that only I can see, so there is no public download.
-- **Built by hand:** after `vp i`, run [`scripts/fork/build-app.sh`](../scripts/fork/build-app.sh). It takes about 5 minutes on my Mac mini. `ARCH=arm64` or `ARCH=x64` builds for the other kind of Mac. GitHub sometimes has no Mac free; the workflow keeps asking for about three hours, and this is the fallback.
+- **Built for free:** [`fork-app.yml`](./workflows/fork-app.yml) builds it for Apple silicon and Intel on GitHub's standard Mac runners and publishes both on the [releases page](https://github.com/siddnikh/t3code/releases). The builds are unofficial and not signed or notarized by Apple, so macOS blocks the first launch until you choose **Open Anyway** in **System Settings → Privacy & Security**.
+- **Built by hand:** after `vp i`, run [`scripts/fork/build-app.sh`](../scripts/fork/build-app.sh). It takes about 5 minutes on my Mac mini. `ARCH=arm64` or `ARCH=x64` builds for the other kind of Mac. GitHub often has no Apple silicon Mac free; the workflow then builds that one on an Intel Mac, where it cannot be opened before publishing.
 - **Install or update:** [`scripts/fork/install.sh`](../scripts/fork/install.sh), or `install.sh --to <host>` for another Mac over SSH. Add `--dmg <file>` to install a file you built. The first install saves a copy of your threads first.
 
 What differs from the official app:

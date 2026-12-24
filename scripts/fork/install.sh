@@ -6,7 +6,7 @@
 #
 # Add `--dmg <file>` at the end to install a file you built instead of the newest build on GitHub.
 #
-# Only this Mac needs `gh`, signed in with write access to the fork. The app is not signed by
+# Only this Mac needs `gh`, signed in. The app is not signed by
 # Apple. Fetching it here instead of in a browser is what lets macOS open it without a warning.
 set -euo pipefail
 
