@@ -110,7 +110,7 @@ export function ThemeMotionSection() {
                 />
               </TooltipTrigger>
               <TooltipPopup>
-                {gt`Still can still animate with some themes. Use Freeze for a completely static wallpaper.`}
+                {gt`Some themes keep moving at the Still level. Use Freeze for a completely static wallpaper.`}
               </TooltipPopup>
             </Tooltip>
             <Toggle
