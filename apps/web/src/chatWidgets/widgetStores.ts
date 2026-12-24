@@ -1,3 +1,4 @@
+import type { ClockStore } from "@t3tools/client-runtime/clock";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -35,6 +36,18 @@ export function timerRemainingMs(state: TimerState, now: number): number {
   return state.endsAt === null
     ? state.remainingMs
     : Math.min(state.remainingMs, Math.max(0, state.endsAt - now));
+}
+
+/** Subscribes to `clock` until it reaches `endsAt`, so a finished or idle timer arms nothing. */
+export function subscribeTimerTicks(clock: ClockStore<number>, endsAt: number | null) {
+  return (listener: () => void): (() => void) => {
+    if (endsAt === null || clock.getSnapshot() >= endsAt) return () => undefined;
+    const stop: () => void = clock.subscribe(() => {
+      listener();
+      if (clock.getSnapshot() >= endsAt) stop();
+    });
+    return stop;
+  };
 }
 
 const storage = () =>

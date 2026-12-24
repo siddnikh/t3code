@@ -184,12 +184,16 @@ export function ChatWidgetDocument(props: {
       port.close();
     };
   }, [port]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes each new snapshot to the sandboxed widget
+  const sentSnapshot = useRef<ChatWidgetSnapshot | null>(null);
+  // Declared before the visibility message, so a widget shown again is current when it resumes.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pushes each new snapshot to the sandboxed widget, holding them back while it is unseen
   useEffect(() => {
-    if (port === null || props.snapshot === null) return;
+    if (port === null || props.snapshot === null || props.snapshot === sentSnapshot.current) return;
+    if (!props.visible && sentSnapshot.current !== null) return;
+    sentSnapshot.current = props.snapshot;
     const message: ChatWidgetHostMessage = { type: "t3-widget:snapshot", snapshot: props.snapshot };
     port.postMessage(message);
-  }, [port, props.snapshot]);
+  }, [port, props.snapshot, props.visible]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the sandboxed widget when it can pause its timers
   useEffect(() => {
     if (port === null) return;

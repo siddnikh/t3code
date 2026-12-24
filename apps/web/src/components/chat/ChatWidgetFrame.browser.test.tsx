@@ -4,8 +4,11 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "../../../test/render";
 import { ChatWidgetDocument } from "./ChatWidgetFrame";
 
-const SIZED = `<script>t3widget.onSnapshot((snapshot) => {
-  document.body.style.height = snapshot.activity.running * 100 + "px";
+// The height shows both the latest snapshot and how many have arrived.
+const SIZED = `<script>let received = 0;
+t3widget.onSnapshot((snapshot) => {
+  received += 1;
+  document.body.style.height = snapshot.activity.running * 100 + received + "px";
 });</script>`;
 const NAVIGATES = `<script>location.href = "data:text/html,<p>elsewhere</p>";</script>`;
 
@@ -19,7 +22,7 @@ const snapshot = (running: number): ChatWidgetSnapshot => ({
 });
 
 describe("ChatWidgetDocument", () => {
-  it("sends snapshots to the widget and follows its height without reloading it", async () => {
+  it("sends a widget snapshots only while it is seen, and follows its height without reloading it", async () => {
     const onStop = vi.fn();
     const document = (running: number, visible: boolean) => (
       <ChatWidgetDocument
@@ -36,9 +39,12 @@ describe("ChatWidgetDocument", () => {
     });
     const frame = screen.container.querySelector("iframe");
     expect(frame?.getAttribute("sandbox")).toBe("allow-scripts");
-    await vi.waitFor(() => expect(frame?.style.height).toBe("200px"));
+    await vi.waitFor(() => expect(frame?.style.height).toBe("201px"));
     await screen.rerender(document(3, false));
-    await vi.waitFor(() => expect(frame?.style.height).toBe("300px"));
+    await screen.rerender(document(4, false));
+    await screen.rerender(document(4, true));
+    // Only the latest of the two held back arrives.
+    await vi.waitFor(() => expect(frame?.style.height).toBe("402px"));
     expect(screen.container.querySelector("iframe")).toBe(frame);
     expect(onStop).not.toHaveBeenCalled();
   });

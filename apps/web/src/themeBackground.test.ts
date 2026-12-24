@@ -72,7 +72,7 @@ function setup(storage: Record<string, string> = {}) {
     },
   });
   query.mockResolvedValue({ _tag: "Success", value: { relativeUrl: "/background.png" } });
-  const fetchBackground = vi.fn<() => Promise<unknown>>(offline);
+  const fetchBackground = vi.fn<(url?: string, init?: RequestInit) => Promise<unknown>>(offline);
   vi.stubGlobal("fetch", fetchBackground);
   const stop = startThemeBackground();
   return {
@@ -114,6 +114,10 @@ describe("theme backgrounds", () => {
       await vi.advanceTimersByTimeAsync(1);
     }
     expect(t.fetchBackground).toHaveBeenCalledTimes(5);
+    expect(t.fetchBackground).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ cache: "no-store" }),
+    );
     expect(t.properties.get(BACKGROUND)).toMatch(/^url\("blob:/);
   });
 

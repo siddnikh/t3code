@@ -128,7 +128,7 @@ Thread titles and branch names are free text, so put them on the page with `text
 
 ### While hidden
 
-T3 Code pauses a widget that can't be seen: `setTimeout`, `setInterval`, `requestAnimationFrame`, and CSS animations are held, and continue when it shows again. Work out elapsed time from `Date.now()` rather than by counting ticks.
+T3 Code pauses a widget that can't be seen: `setTimeout`, `setInterval`, `requestAnimationFrame`, and CSS animations are held, and continue when it shows again. It gets no new snapshots meanwhile, and receives the latest one when it shows. Work out elapsed time from `Date.now()` rather than by counting ticks.
 
 `t3widget.onVisibility(callback)` passes `false` when your widget is hidden and `true` when it shows again, so you can bring it up to date at once.
 

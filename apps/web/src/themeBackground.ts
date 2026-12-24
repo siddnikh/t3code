@@ -58,7 +58,8 @@ async function loadBackground(
   if (minted._tag !== "Success" || connection._tag === "None") return null;
   const url = resolveAssetUrl(connection.value.httpBaseUrl, minted.value.relativeUrl);
   if (url === null) return null;
-  const response = await fetch(url, { signal });
+  // Every signed URL is new, so a disk-cached copy could never be read again.
+  const response = await fetch(url, { signal, cache: "no-store" });
   if (!response.ok) return null;
   const image = await response.blob();
   return image.type.startsWith("image/") ? URL.createObjectURL(image) : null;

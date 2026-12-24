@@ -3,6 +3,7 @@ import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useSyncExternalStore } from "react";
 
+import { takeTurns } from "../../lib/takeTurns";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { assetEnvironment } from "../../state/assets";
 import { environmentSession } from "../../state/session";
@@ -16,6 +17,10 @@ export interface ThemeThumbnail {
   readonly url: string | null;
   readonly failed: boolean;
 }
+
+// Each download decodes a full-size screenshot, so a screen of cards takes turns.
+const inTurn = takeTurns(2);
+const DOWNLOAD_TIMEOUT_MS = 30_000;
 
 // One entry per theme, kept while the app runs so reopening Settings downloads nothing.
 const thumbnails = new Map<string, ThemeThumbnail>();
@@ -61,7 +66,12 @@ async function download(environmentId: EnvironmentId, themeId: string): Promise<
   if (minted._tag !== "Success" || connection._tag === "None") return null;
   const url = resolveAssetUrl(connection.value.httpBaseUrl, minted.value.relativeUrl);
   if (url === null) return null;
-  const response = await fetch(url);
+  // Every signed URL is new, so a disk-cached copy could never be read again. A stalled
+  // download must give up its turn.
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  });
   if (!response.ok) return null;
   const image = await response.blob();
   return image.type.startsWith("image/") ? URL.createObjectURL(await downscale(image)) : null;
@@ -86,7 +96,10 @@ export function requestThemeThumbnail(
     if (thumbnails.get(key) === pending) store(key, { revision, url, failed: url === null });
     else if (url !== null) URL.revokeObjectURL(url);
   };
-  download(environmentId, themeId).then(settle, () => settle(null));
+  inTurn(async () =>
+    // A newer revision asked for while this one waited replaces it.
+    thumbnails.get(key) === pending ? download(environmentId, themeId) : null,
+  ).then(settle, () => settle(null));
 }
 
 function subscribe(listener: () => void): () => void {
