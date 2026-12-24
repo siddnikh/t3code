@@ -55,7 +55,7 @@ Work in a folder of the person's choosing (or a temporary one), never inside thi
 ```bash
 uv venv .venv && uv pip install --python .venv -r $SKILL/scripts/requirements.txt
 .venv/bin/python -m playwright install chromium    # once per machine
-.venv/bin/python $SKILL/scripts/selftest.py        # optional: proves the tools work here
+.venv/bin/python $SKILL/scripts/selftest.py        # optional: proves the tools work here; its art is a test fixture that fails the craft bar, never a starting point
 ```
 
 Without `uv`, use `python3 -m venv .venv` and `.venv/bin/pip install -r ...`.
@@ -66,7 +66,7 @@ Without `uv`, use `python3 -m venv .venv` and `.venv/bin/pip install -r ...`.
    ```bash
    .venv/bin/python $SKILL/scripts/build_theme.py spec.json --out out/
    ```
-4. **Check.** All must pass. `check_original.py` is for published themes. It can only catch some copies: it has passed a subject reused cell for cell, so a pass never clears art for publishing. Open the reference and the art side by side, compare the subject's outline, pose, placement and details, have the person compare too when they can, and say the clearance rests on that look, not on the script. It is for published themes; a private theme built from the picture's pixels will fail it by design, so skip it and say so.
+4. **Check.** All must pass. `check_original.py` is for published themes only. It can only catch some copies: it has passed a subject reused cell for cell, so a pass never clears art for publishing. Open the reference and the art side by side, compare the subject's outline, pose, placement and details, have the person compare too when they can, and say the clearance rests on that look, not on the script. A private theme built from the picture's pixels will fail it by design, so skip it and say so.
    ```bash
    .venv/bin/python $SKILL/scripts/check_theme.py out/<id>.json --spec spec.json
    .venv/bin/python $SKILL/scripts/check_frames.py out/<id>.webp --hero x,y,w,h    # once per hero box
@@ -89,4 +89,4 @@ Without `uv`, use `python3 -m venv .venv` and `.venv/bin/pip install -r ...`.
 
 ## What to tell the user at the end
 
-The theme's name and the idea behind it; whether it is private (and may not be shared) or publishable; where the files are; contrast, frame, originality and layout results; the decoded memory size of each level and how much moves per frame; that long messages hide much of the centre while you read them; how it behaves at 1280, 1440 and 1920; that the screenshots are a mock and not the real app unless you checked the real app; that mobile does not use these themes; and whether it was installed or switched on.
+The theme's name and the idea behind it; whether it is private (and may not be shared) or publishable; where the files are; contrast, frame and layout results, and the copy-check result (which never clears art for publishing); the decoded memory size of each level and how much moves per frame; that long messages hide much of the centre while you read them; how it behaves at 1280, 1440 and 1920; that the screenshots are a mock and not the real app unless you checked the real app; that mobile does not use these themes; and whether it was installed or switched on.

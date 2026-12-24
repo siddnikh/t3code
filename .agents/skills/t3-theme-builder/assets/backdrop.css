@@ -53,12 +53,19 @@ __SEL__ {
     0 0 0 3px __CANVAS__,
     0 0 0 4px __LINE__;
 }
-/* Shadows stay within 4px: the chat lane clips anything further out. */
-/* Code and tables are as wide as the app makes them: fit-content would narrow them. */
+/* Code and tables are as wide as the app makes them: fit-content would narrow them. Each has one
+   edge. Shadows stay within 4px, because the chat lane clips anything further out. */
 .chat-markdown-codeblock,
 .chat-markdown-table-container {
   background: __CODE__ !important;
   border-radius: 8px !important;
+}
+/* A code block has its own border and padding. */
+.chat-markdown-codeblock {
+  border-color: __LINE__ !important;
+}
+/* Table cells have no side padding, so the background reaches past them. */
+.chat-markdown-table-container {
   box-shadow:
     0 0 0 3px __CODE__,
     0 0 0 4px __LINE__;

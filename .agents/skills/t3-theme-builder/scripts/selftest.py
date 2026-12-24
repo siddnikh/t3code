@@ -39,7 +39,8 @@ def reference_image(path):
 
 
 def draw(i, frames, level):
-    """Original art inspired by the reference: waves and stars through the middle, a lantern at one side.
+    """A TEST FIXTURE, not a starting point: its even scatter of stars and rows of sine waves are the
+    filler the craft section fails. It only gives the checks something to measure.
     Calm moves only the lantern's light and three small stars."""
     lively = level == "lively"
     c = artkit.canvas(W, H, "#101a2e")
@@ -288,6 +289,7 @@ def main():
         rule("dim-link", ".chat-markdown a", "color: #1c2a48 !important;", "renders at")
         rule("box-in-bubble", "[data-user-message-bubble] p", "background: #101a2e !important;", "inside a user message")
         rule("tight-table", ".chat-markdown-table-container", "box-shadow: 0 0 0 1px #46619a !important;", "touches the edge")
+        rule("double-ring", ".chat-markdown-codeblock", "box-shadow: 0 0 0 4px #46619a !important;", "second outline")
         rule("bare-card", "[data-thread-details-card]", "background: transparent !important;", "against the art behind it")
         nobody = json.loads((work / "spec.json").read_text())
         nobody["art"]["heroes"] = []

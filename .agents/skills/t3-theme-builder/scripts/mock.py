@@ -143,6 +143,7 @@ BOXES_JS = """() => {
         .map((s) => parseFloat((s.match(/-?[\\d.]+px/g) || [])[3]) || 0));
       return range.getBoundingClientRect().left - table.getBoundingClientRect().left + spread < 3;
     }),
+    ringed: [...document.querySelectorAll(".chat-markdown-codeblock")].some((e) => getComputedStyle(e).boxShadow !== "none"),
     nested: [...document.querySelectorAll('[data-user-message-bubble] :is(p, ul, ol, blockquote, h1, h2, h3)')].some(solid),
     heading: [...document.querySelectorAll('[data-chat-composer-overlay] h1, [data-chat-composer-overlay] p')].filter((e) => !solid(e)).length,
   };
@@ -324,6 +325,8 @@ def main():
                 boxes = page.evaluate(BOXES_JS)
                 if boxes["reply"]:
                     problems.append(f"{name}: a whole reply has one solid box, which acts as a panel; box each block")
+                if boxes["ringed"]:
+                    problems.append(f"{name}: a code block has a second outline around its own")
                 if boxes["cramped"]:
                     problems.append(f"{name}: table text touches the edge of its box")
                 if boxes["nested"]:

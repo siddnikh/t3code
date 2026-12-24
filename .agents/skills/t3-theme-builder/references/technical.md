@@ -76,7 +76,7 @@ The chat column width follows the user's chat-width setting; a theme never chang
 
 - Raw source colours are usually too saturated for large surfaces. Use deeper shades of the same hue.
 - A character in the middle is either hidden by the chat or fights it. Scenery there, characters at the sides.
-- A column panel, even a see-through one, turns a theme into two side strips. Box the messages, nothing else.
+- A column panel, even a see-through one, turns a theme into two side strips. Box the text blocks, nothing else.
 - Padding on a box or a reserved strip takes room from the chat. Paint with shadows.
 - Bright specks behind uncovered text fail contrast. Box the text before dimming the art.
 - Syntax colours need their own contrast check against the code background.
