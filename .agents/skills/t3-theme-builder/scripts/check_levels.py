@@ -1,6 +1,6 @@
 """The three motion levels of one theme: <id>.webp (calm), <id>.still.webp and <id>.lively.webp.
 
-Exits 1 if a level moves too much, the calm one draws the eye, or the three are not the same picture.
+Exits 1 if calm draws the eye, lively is not clearly animated or is harsh, or the three are not the same picture.
 """
 import argparse
 import pathlib
@@ -11,13 +11,17 @@ import numpy as np
 from check_frames import MIDDLE, flashes_per_second, read_frames, seam_jump
 from themelib import MAX_IMAGE_BYTES
 
-# Share of the canvas that may change from one frame to the next, the loop seam included.
-LIMITS = {"calm": 0.005, "lively": 0.02}
+# Shares of the canvas, at its own size, that change from one frame to the next, the loop seam included.
+CALM_MOST = 0.005
+# Lively has to be seen to move. The floor is on the usual step, so one busy frame cannot carry a still loop.
+LIVELY_LEAST, LIVELY_MOST = 0.03, 0.15
 MIN_CALM_SECONDS = 8
 MOVERS, MOVER_SIZE, MOVER_GAP = 4, 32, 3
 # Near the chat (the middle plus this many cells each side) calm light changes softly or not at all.
 NEAR, SOFT_STEP = MIDDLE + 16, 48
-MAX_FLASHES = 1
+MAX_FLASHES = {"calm": 1, "lively": 2.5}
+# A lively frame this close to the still one must exist, or it is another picture.
+LIVELY_MATCH = 0.9
 STATIC_SHARE = 0.8
 LUMA = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
@@ -67,13 +71,20 @@ def check(calm_path):
             continue
         changed = [float((frames[i] != frames[(i + 1) % len(frames)]).any(2).mean()) for i in range(len(frames))]
         seconds = sum(durations)
-        print(f"{name}: {len(frames)} frames, {seconds:.1f} s, at most {max(changed):.3%} of pixels change "
-              f"per frame (limit {LIMITS[name]:.1%})")
+        usual = float(np.median(changed))
+        bounds = (f"at most {CALM_MOST:.1%}" if name == "calm"
+                  else f"usually at least {LIVELY_LEAST:.1%}, at most {LIVELY_MOST:.1%}")
+        print(f"{name}: {len(frames)} frames, {seconds:.1f} s, usually {usual:.3%} and at most {max(changed):.3%} "
+              f"of pixels change per frame ({bounds})")
         if max(changed) == 0:
             problems.append(f"{name}: nothing moves")
             continue
-        if max(changed) >= LIMITS[name]:
-            problems.append(f"{name}: {max(changed):.3%} of pixels change in one frame, over {LIMITS[name]:.1%}")
+        most = CALM_MOST if name == "calm" else LIVELY_MOST
+        if max(changed) >= most:
+            problems.append(f"{name}: {max(changed):.3%} of pixels change in one frame, over {most:.1%}")
+        if name == "lively" and usual < LIVELY_LEAST:
+            problems.append(f"lively: barely moves; {usual:.3%} of pixels usually change per frame, "
+                            f"under {LIVELY_LEAST:.1%}")
         if loop != 0:
             problems.append(f"{name}: does not loop forever")
         jump = seam_jump(frames)
@@ -81,7 +92,7 @@ def check(calm_path):
             problems.append(f"{name}: the loop jumps when it restarts ({jump})")
         luma = frames.astype(np.float32) @ LUMA
         flashes = flashes_per_second(luma, seconds)
-        if flashes > MAX_FLASHES:
+        if flashes > MAX_FLASHES[name]:
             problems.append(f"{name}: flashes {flashes:.2f} times a second")
         if name != "calm":
             continue
@@ -104,16 +115,15 @@ def check(calm_path):
     if len(shapes) > 1:
         return problems + ["the three levels are not the same size"]
     calm, still, lively = levels["calm"], levels["still"], levels["lively"]
-    static = ~((calm != calm[0]).any(axis=(0, 3)) | (lively != lively[0]).any(axis=(0, 3)))
-    differ = float(((calm[0] != still[0]).any(2) | (lively[0] != still[0]).any(2))[static].mean()) if static.any() else 1.0
-    print(f"composition: {static.mean():.1%} of the canvas never moves in any level; {differ:.2%} of that differs")
+    static = ~(calm != calm[0]).any(axis=(0, 3))
+    differ = float((calm[0] != still[0]).any(2)[static].mean()) if static.any() else 1.0
+    close = max(float((frame == still[0]).all(2).mean()) for frame in lively)
+    print(f"composition: {static.mean():.1%} of the canvas is still when calm; {differ:.2%} of that differs; "
+          f"the closest lively frame matches the still one in {close:.1%}")
     if not any((frame == still[0]).all() for frame in calm):
         problems.append("still: is not one of the calm frames")
-    if static.mean() < STATIC_SHARE or differ > 0.001:
+    if static.mean() < STATIC_SHARE or differ > 0.001 or close < LIVELY_MATCH:
         problems.append("the three levels are not the same composition")
-    share = [float(np.mean([(f[i] != f[i - 1]).any(2).mean() for i in range(len(f))])) for f in (calm, lively)]
-    if share[1] <= share[0]:
-        problems.append("lively: does not move more than calm")
     return problems
 
 

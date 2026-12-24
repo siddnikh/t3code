@@ -65,7 +65,7 @@ The chat column width follows the user's chat-width setting; a theme never chang
 - Disk size is not memory size. Decoded memory is about `width x height x 4 x frames`. 288 x 180 x 96 frames is 20 MB; 1920 x 1200 x 96 frames is 885 MB. Keep it under about 100 MB.
 - The window repaints at the frame rate while visible. CPU and battery cost are only known by measuring in the real app.
 - The reduced-motion setting stops CSS animations but cannot stop an animated image, so the CSS swaps in the still frame. All three levels are installed; `install.py --level still` makes the still one the background on stock T3 Code.
-- A browser will not flash-check for you. Keep light to dark flips under 3 a second in any cell, and far under in practice; `check_frames.py` measures it, and `check_levels.py` holds every level under one a second.
+- A browser will not flash-check for you. Keep light to dark flips under 3 a second in any cell, and far under in practice; `check_frames.py` measures it, and `check_levels.py` holds calm under one a second and lively under 2.5.
 - The three levels are `<id>.webp`, `<id>.still.webp` and `<id>.lively.webp`. Stock T3 Code reads only the first; the dotted names are not theme ids, so it ignores the others.
 
 ## Mock screenshots

@@ -38,13 +38,15 @@ Compose the picture first, then decide what each level moves. The picture itself
 | ------ | ------------------ | ------------------------------------------------------------ | ---------- |
 | Still  | `<id>.still.webp`  | nothing                                                      | none       |
 | Calm   | `<id>.webp`        | up to 4 small places, slowly, mostly by gentle light         | under 0.5% |
-| Lively | `<id>.lively.webp` | the same plus sway, turning, more twinkles, drifting scenery | under 2%   |
+| Lively | `<id>.lively.webp` | large areas: skies flowing, water rolling, sway, turning, drift | 4 to 10%   |
 
 - Calm is the default. Pick the four movers that matter most, keep each within 32 x 32 cells, and near the chat (cells 88 to 200) change brightness in small steps with `artkit.mix`. No travelling, no blinking.
+- Lively is not calm with extra twinkles. Small movers alone change well under 1% and read as a still picture. Move the big areas: tone bands drifting through the sky in the picture's own shades, rows of water rolling, foliage swaying, ribbons rippling, globes turning. Keep characters and buildings solid; move what is behind and around them.
+- Judge lively by watching it, then by the number. Full-size pixels count: 3% is the floor, 4 to 10% is the target, 15% the ceiling.
 - Seamless loop of 8 to 12 seconds at about 8 frames a second. Make every motion's period divide the loop length.
 - Move by whole cells in pixel art. Sub-pixel tricks shimmer.
 - Brightness changes are local. The average brightness of the whole picture should hardly move.
-- No level flashes.
+- No level flashes: a calm cell at most once a second, a lively cell at most 2.5 times.
 
 ## Colour
 

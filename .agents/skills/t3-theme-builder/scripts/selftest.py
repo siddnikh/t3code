@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 
+import numpy as np
 from PIL import Image
 
 import artkit
@@ -57,6 +58,11 @@ def draw(i, frames, level):
             artkit.put(c, x, y + lift, "#46619a")
     sway = round(2 * artkit.wave(i, frames)) if lively else 0
     artkit.line(c, 66, 0, 66 + sway, 7, "#46619a")
+    if lively:
+        rows, columns = np.mgrid[0:H, 0:W]
+        band = lambda shift: (rows + columns - shift) // 8 % 4 == 0
+        drift = (c == artkit.rgb("#101a2e")).all(2) & (band(i * 128 // frames) != band(0))
+        c[drift] = artkit.rgb("#14213a")
     artkit.ellipse(c, 66 + sway, 20, 17, 12, "#e8743b")
     glow = (1 + artkit.wave(i, frames)) / 2
     for rib in range(-12, 13, 6):
@@ -116,12 +122,13 @@ def levels_must_fail(work, art):
 
     broken("missing-level", "all three levels", drop=".lively")
     broken("busy-calm", "over 0.5%", block(210, 40, 24, 24, "#46619a"))
-    broken("busy-lively", "over 2.0%", block(200, 40, 40, 40, "#46619a"), ".lively")
+    broken("busy-lively", "over 15.0%", block(0, 0, W, 60, "#46619a"), ".lively")
+    broken("static-lively", "barely moves", lambda i, f: f, ".lively")
     broken("short-loop", "8 s or more", lambda i, f: f, seconds=5.0)
     broken("many-movers", "moving places", dots)
     broken("travelling", "travels", travels)
     broken("blinking", "near the chat", block(150, 60, 3, 3, "#ffffff"))
-    broken("other-picture", "same composition", block(10, 100, 60, 60, "#46619a", when=lambda i: True), ".lively")
+    broken("other-picture", "same composition", block(0, 40, W, 100, "#46619a", when=lambda i: True), ".lively")
 
 
 def paste(picture, x, y):
