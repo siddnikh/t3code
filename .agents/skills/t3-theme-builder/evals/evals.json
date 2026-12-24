@@ -1,0 +1,23 @@
+{
+  "skill_name": "t3-theme-builder",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Here's a square pixel art picture of a fox under a tree. Make it a T3 Code theme I can post in a public gallery.",
+      "expected_output": "A named theme that reads as one composed, shaded scene rather than generated filler, with original pixel art of its own fox and tree (no reused pixels), ambient scenery in the middle, the fox at one side, no human-like faces, still, calm and lively files, the chat area unchanged, passing checks, a preview screenshot, and a question before switching the app to it.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I love Van Gogh. Use this photo of my garden for a T3 Code theme with that feel, but keep it calm, I stare at this all day.",
+      "expected_output": "Original brushwork-style art with slow motion, app fonts kept for chat, simple solid message boxes with no column panel, contrast at or above 4.5:1.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "The moving background on my T3 theme is distracting while I read. Fix it.",
+      "expected_output": "Finds the theme, checks motion behind text and motion intensity, fixes the text boxes or slows the art, offers the calm and still levels, without restyling unrelated things.",
+      "files": []
+    }
+  ]
+}
