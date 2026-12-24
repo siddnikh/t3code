@@ -112,7 +112,8 @@ jobs:
             case " $archs " in *" $want "*) ;; *) echo "$archs: $file"; wrong=1 ;; esac
           done < <(find "$app" -type f -print0)
           echo "Checked $checked binaries for $want"
-          test "$checked" -gt 0 && test "$wrong" = 0
+          test "$checked" -gt 0
+          test "$wrong" = 0
           # A cross-built app cannot run on the Mac that built it.
           if [ "$ARCH" = arm64 ] && [ "$(uname -m)" != arm64 ]; then exit 0; fi
           node scripts/smoke-desktop-app.ts --artifacts-dir "$RUNNER_TEMP/launch-check" \
@@ -202,5 +203,9 @@ jobs:
               | . + {number: (.tag_name | ltrimstr("app-") | tonumber)}]
             | ([.[] | select(.draft | not)] | sort_by(.number) | reverse | .[3:])
               + [.[] | select(.draft and .number < (env.TAG | ltrimstr("app-") | tonumber))]
-            | .[].tag_name' |
-            while read -r tag; do gh release delete "$tag" --yes --cleanup-tag; done
+            | .[] | "\(.tag_name) \(.draft)"' |
+            while read -r tag draft; do
+              # A draft has no tag to delete.
+              if [ "$draft" = true ]; then gh release delete "$tag" --yes
+              else gh release delete "$tag" --yes --cleanup-tag; fi
+            done
