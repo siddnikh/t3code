@@ -52,13 +52,15 @@ async function downscale(image: Blob): Promise<Blob> {
 }
 
 async function download(environmentId: EnvironmentId, themeId: string): Promise<string | null> {
+  // A stalled request must give up its turn.
+  const signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
   const minted = await executeAtomQuery(
     appAtomRegistry,
     assetEnvironment.createUrl({
       environmentId,
       input: { resource: { _tag: "environment-theme-preview", themeId } },
     }),
-    { label: "theme preview", reportFailure: false, refresh: true },
+    { label: "theme preview", reportFailure: false, refresh: true, signal },
   );
   const connection = appAtomRegistry.get(
     environmentSession.preparedConnectionValueAtom(environmentId),
@@ -66,12 +68,8 @@ async function download(environmentId: EnvironmentId, themeId: string): Promise<
   if (minted._tag !== "Success" || connection._tag === "None") return null;
   const url = resolveAssetUrl(connection.value.httpBaseUrl, minted.value.relativeUrl);
   if (url === null) return null;
-  // Every signed URL is new, so a disk-cached copy could never be read again. A stalled
-  // download must give up its turn.
-  const response = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-  });
+  // Every signed URL is new, so a disk-cached copy could never be read again.
+  const response = await fetch(url, { cache: "no-store", signal });
   if (!response.ok) return null;
   const image = await response.blob();
   return image.type.startsWith("image/") ? URL.createObjectURL(await downscale(image)) : null;
