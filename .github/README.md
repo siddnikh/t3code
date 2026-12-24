@@ -24,6 +24,12 @@ They are off until you add them from the library in **Settings → Widgets**, wh
 
 Its memory cost has not been measured. A screenshot is downloaded when its card scrolls into view, shrunk to 640 pixels wide, and kept until the app closes.
 
+### Make a theme
+
+The [theme builder skill](../.agents/skills/t3-theme-builder/SKILL.md) turns a reference picture into a theme: animated pixel art, matching colours, and checks for layout, contrast and motion. Point a coding agent at it with a picture. A theme you publish must be an original drawing, and the checks cannot decide that for you, so compare it with your reference yourself.
+
+Themes can ship still, calm and lively versions of their background. A slider under the gallery in **Settings → Appearance** picks which one plays.
+
 ## What it costs, and what you get back
 
 The memory and CPU cost of the built-in widgets added after the first three (and of the ring version of usage limits) has **not been measured**. The figures below are for the earlier set.

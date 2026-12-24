@@ -1,0 +1,119 @@
+/* The art is one image pixel per cell, __W__ x __H__. Cells are snapped to whole device pixels. */
+__SEL__ {
+  --th-w: max(100vw, __RATIO__vh);
+}
+@supports (width: round(up, 1px, 1px)) {
+  __SEL__ {
+    --th-w: round(up, max(100vw, __RATIO__vh), __W__px);
+  }
+  @media (min-resolution: 2dppx) {
+    __SEL__ {
+      --th-w: round(up, max(100vw, __RATIO__vh), __HALF_W__px);
+    }
+  }
+}
+__SEL__ {
+  --th-cell: calc(var(--th-w) / __W__);
+}
+[data-workspace-area="conversation"] {
+  image-rendering: __RENDERING__;
+}
+[data-workspace-area="conversation"] > * {
+  image-rendering: auto;
+}
+[data-slot="sidebar-inner"] {
+  background: __SIDE__ !important;
+}
+[data-chat-header],
+[data-settings-page-scroll] {
+  background: __CANVAS__ !important;
+}
+/* The art is centred on the chat column and hangs from the top, so the middle of the canvas is the
+   middle of the chat at every window size. Nothing is laid between it and the chat: no panel. */
+[data-workspace-area="conversation"] {
+  --th-x: calc(50% + (var(--chat-lane-inset-start, 0px) - var(--chat-lane-inset-end, 0px)) / 2);
+  background:
+    __GRID__var(--theme-background-image, none) var(--th-x) 0 / var(--th-w) auto no-repeat,
+    __CANVAS__ !important;
+}
+/* Text sits on small solid boxes, one for each paragraph, list or heading. Never one for a whole
+   reply: that acts as a panel and hides the art. The box is painted with shadows, which take no room:
+   a theme never adds padding, margins or narrows anything. The new-thread heading is nested inside
+   the composer overlay, and the line under it follows the heading or the heading's wrapper. */
+[data-message-role="assistant"]
+  :is(.chat-markdown, .chat-markdown > div)
+  > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6),
+[data-chat-composer-overlay] h1,
+[data-chat-composer-overlay] :is(h1, :has(> h1)) ~ p {
+  width: fit-content !important;
+  max-width: 100%;
+  background: __CANVAS__ !important;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 3px __CANVAS__,
+    0 0 0 4px __LINE__;
+}
+/* Code and tables are as wide as the app makes them: fit-content would narrow them. Each has one
+   edge. Shadows stay within 4px, because the chat lane clips anything further out. */
+.chat-markdown-codeblock,
+.chat-markdown-table-container {
+  background: __CODE__ !important;
+  border-radius: 8px !important;
+}
+/* A code block has its own border and padding. */
+.chat-markdown-codeblock {
+  border-color: __LINE__ !important;
+}
+/* Table cells have no side padding, so the background reaches past them. */
+.chat-markdown-table-container {
+  box-shadow:
+    0 0 0 3px __CODE__,
+    0 0 0 4px __LINE__;
+}
+/* The outline is drawn inside the bubble so nothing around it can clip a side. Its width is left alone. */
+[data-user-message-bubble] {
+  border-radius: 8px !important;
+  outline: 1px solid __LINE__;
+  outline-offset: -1px;
+}
+/* Activity rows and the time under a bubble sit tight against their neighbours, so their boxes
+   grow sideways only: no outline, and nothing above or below. */
+[data-timeline-row-kind]:not([data-timeline-row-kind="message"]) > *,
+[data-user-message-bubble] ~ * {
+  width: fit-content !important;
+  max-width: 100%;
+  background: __CANVAS__ !important;
+  border-radius: 8px;
+  box-shadow:
+    -4px 0 0 __CANVAS__,
+    4px 0 0 __CANVAS__;
+}
+/* Keep centred text centred once its box is only as wide as the words. */
+[data-chat-composer-overlay] h1,
+[data-chat-composer-overlay] :is(h1, :has(> h1)) ~ p {
+  margin-inline: auto !important;
+}
+/* The app's link colour wins without !important. */
+.chat-markdown a {
+  color: __LINK__ !important;
+}
+/* The thread details card floats over the art. */
+[data-thread-details-card],
+[data-slot="composer-context-strip"] {
+  background: __SURFACE__ !important;
+  border-radius: 8px !important;
+}
+/* The composer floats over text and art, so it must be solid. */
+[data-slot="composer-host"] {
+  border-radius: 8px !important;
+  background: __SURFACE__ !important;
+  box-shadow: 0 0 0 1px __EDGE__ !important;
+}
+[data-slot="composer-host"]:focus-within {
+  box-shadow: 0 0 0 2px __ACCENT__ !important;
+}
+[data-slot="composer-host"]::after {
+  border-radius: 8px !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
