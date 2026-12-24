@@ -1,4 +1,4 @@
-"""Copy a theme (json, background, preview) into T3 Code's themes folder."""
+"""Copy a theme (json, the three motion levels, preview) into T3 Code's themes folder."""
 import argparse
 import os
 import pathlib
@@ -20,7 +20,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("theme", help="path to <id>.json; images are taken from the same folder")
     parser.add_argument("--themes-dir", help="default: $T3CODE_HOME/userdata/themes or ~/.t3/userdata/themes")
-    parser.add_argument("--still", action="store_true", help="install <id>.still.webp as the background")
+    parser.add_argument("--level", choices=("calm", "still", "lively"), default="calm",
+                        help="which level becomes <id>.webp, the one stock T3 Code shows; builds with a motion "
+                             "slider expect the default, calm")
     parser.add_argument("--force", action="store_true", help="replace an existing theme (old files are backed up)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -36,16 +38,20 @@ def main():
     if len(theme.get("css", "")) > MAX_CSS or source.stat().st_size > MAX_THEME_FILE_BYTES:
         sys.exit("theme file or its css is over the size limit")
 
+    levels = {name: folder / f"{name}.webp" for name in (theme_id, f"{theme_id}.still", f"{theme_id}.lively")}
+    missing = [p.name for p in levels.values() if not p.is_file()]
+    if missing:
+        sys.exit(f"missing {', '.join(missing)} beside the theme; every theme ships all three levels")
+    chosen = theme_id if args.level == "calm" else f"{theme_id}.{args.level}"
+    images = [(levels[chosen if name == theme_id else name], name) for name in levels]
+    preview = next((folder / f"{theme_id}.preview.{e}" for e in IMAGE_EXTENSIONS
+                    if (folder / f"{theme_id}.preview.{e}").is_file()), None)
+    if preview:
+        images.append((preview, f"{theme_id}.preview"))
+    else:
+        print(f"note: no {theme_id}.preview image")
     copies = []
-    for stem, out_stem in ((theme_id, theme_id), (f"{theme_id}.preview", f"{theme_id}.preview")):
-        if args.still and stem == theme_id:
-            stem = f"{theme_id}.still"
-        image = next((folder / f"{stem}.{e}" for e in IMAGE_EXTENSIONS if (folder / f"{stem}.{e}").is_file()), None)
-        if image is None:
-            if args.still and out_stem == theme_id:
-                sys.exit(f"--still needs {stem}.webp beside the theme")
-            print(f"note: no {out_stem} image")
-            continue
+    for image, out_stem in images:
         if image.stat().st_size > MAX_IMAGE_BYTES:
             sys.exit(f"{image.name} is over 16 MB")
         copies.append((image, target / f"{out_stem}{image.suffix}"))
@@ -57,7 +63,7 @@ def main():
     if sum(p.stat().st_size for p in others) + source.stat().st_size > MAX_TOTAL_BYTES:
         sys.exit("all theme files together would pass 2 MB")
 
-    stems = {theme_id, f"{theme_id}.preview"}
+    stems = [theme_id, f"{theme_id}.still", f"{theme_id}.lively", f"{theme_id}.preview"]
     existing = [p for s in stems for e in IMAGE_EXTENSIONS if (p := target / f"{s}.{e}").exists()]
     if (target / f"{theme_id}.json").exists():
         existing.append(target / f"{theme_id}.json")

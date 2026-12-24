@@ -48,6 +48,15 @@ def user(text, when):
     return msg("user", f'<div class="group @container flex flex-col items-end gap-1"><div data-user-message-bubble="" class="relative min-w-0 max-w-[80%] rounded-2xl text-message-foreground bg-message" style="padding:8px 14px"><div class="chat-markdown user-message-markdown text-sm"><p>{text}</p></div></div><div class="text-xs text-muted-foreground" style="font-size:11px;padding-top:2px">{when}</div></div>')
 
 
+TABLE = ('<div class="chat-markdown-table-container"><div data-slot="scroll-area" class="w-full max-w-full">'
+         '<div data-slot="scroll-area-viewport" style="overflow:auto"><table><thead><tr><th>Attempt</th>'
+         '<th>Delay before the change</th><th>Delay after the change</th><th>Why it matters</th></tr></thead><tbody>'
+         '<tr><td>1</td><td>500 ms for every client</td><td>250 to 500 ms</td><td>The first retry spreads out</td></tr>'
+         '<tr><td>6</td><td>16 s for every client</td><td>8 to 16 s</td><td>No shared spike after a deploy</td></tr>'
+         '<tr><td>9</td><td>128 s for every client</td><td>15 to 30 s</td><td>The ceiling keeps waits short</td></tr>'
+         '</tbody></table></div></div></div>')
+
+
 def assistant(html):
     return msg("assistant", f'<div class="min-w-0 px-1 py-0.5"><div class="chat-markdown text-sm w-full min-w-0 text-foreground">{html}</div></div>')
 
@@ -58,7 +67,8 @@ SPIN = '<span class="inline-block size-3 rounded-full animate-spin" data-round s
 def work(items):
     li = "".join(f'<div class="flex items-center gap-2 text-xs text-muted-foreground" style="padding:3px 4px">{ICON(i,14)}<span>{a}</span><span class="truncate" style="opacity:.8">{b}</span></div>' for i, a, b in items)
     li += f'<div class="flex items-center gap-2 text-xs text-muted-foreground" style="padding:3px 4px">{SPIN}<span>Checking types</span><span class="size-2 rounded-full" data-round style="background:var(--success)"></span><span class="size-4 rounded-full" data-round style="background:var(--app-theme-input)"></span></div>'
-    return f'<div data-timeline-row-kind="work" class="pb-4">{li}</div>'
+    # The app wraps a row's activity lines in one block, so they share one box.
+    return f'<div data-timeline-row-kind="work" class="pb-4"><div class="pb-2">{li}</div></div>'
 
 
 s = lambda c, t: f'<span style="color:#{c}">{t}</span>'
@@ -77,9 +87,9 @@ CODE = f'''{s(COM,"// Full jitter over half the window, capped at 30 s")}
 CODEBLOCK = f'<div dir="ltr" class="chat-markdown-codeblock my-[0.65rem] text-start overflow-hidden rounded-lg border border-border/70 bg-secondary leading-snug dark:border-transparent dark:bg-input/32" data-language="ts"><div class="chat-markdown-codeblock-header flex items-center justify-between gap-2 pt-1.5 pr-1.5 pb-0 pl-3 select-none"><span class="inline-flex min-w-0 items-center gap-1.5 font-mono text-2xs">src/session/reconnect.ts</span><span style="padding:3px;display:flex">{ICON(COPY,14)}</span></div><pre style="padding:12px 14px;overflow:auto"><code class="font-mono text-xs" style="line-height:1.65">{CODE}</code></pre></div>'
 
 LONG = [
-    user("Clients all reconnect at the same moment after a deploy and knock the server over. Can you fix the backoff?", "09:41"),
+    user("Clients all reconnect at the same moment after a deploy and knock the server over, and the dashboards show one tall spike every time we ship. Can you fix the backoff so they spread out, without making anyone wait for minutes?", "09:41"),
     work([(SEARCH, "Searched", "reconnect, backoff in src/session"), (TERM, "Ran", "bun test src/session")]),
-    assistant(f'''<h2>Reconnect backoff</h2><h3>What was wrong</h3><p>Every client used the same delay: <code>500 * 2 ** attempt</code>. After a deploy they all closed together, so they all retried together. I added jitter and a ceiling, and a revoked session now <strong>stops retrying</strong> instead of looping.</p>{CODEBLOCK}<ul><li>Retries spread across half the delay window, so 4,000 clients no longer land in one second.</li><li>The delay tops out at 30 seconds.</li><li>The new tests in <code>reconnect.test.ts</code> pass. See the <a href="#">backoff notes</a> for the numbers.</li></ul>'''),
+    assistant(f'''<h2>Reconnect backoff</h2><h3>What was wrong</h3><p>Every client used the same delay: <code>500 * 2 ** attempt</code>. After a deploy they all closed together, so they all retried together. I added jitter and a ceiling, and a revoked session now <strong>stops retrying</strong> instead of looping.</p>{TABLE}{CODEBLOCK}<ul><li>Retries spread across half the delay window, so 4,000 clients no longer land in one second.</li><li>The delay tops out at 30 seconds.</li><li>The new tests in <code>reconnect.test.ts</code> pass. See the <a href="#">backoff notes</a> for the numbers.</li></ul>'''),
     user("Good. Does the counter reset once a connection holds?", "09:47"),
     assistant("<p>Yes, but only after the socket has stayed open for 10 seconds. A connection that drops straight away keeps its place in the backoff, which stops a crash loop from hammering the server.</p>"),
 ]
@@ -93,7 +103,7 @@ def composer(menu, text):
     ph = text or '<span class="text-placeholder">Ask for changes, or type / for commands</span>'
     return f'''<div data-chat-composer-stack="true" class="group/composer-stack pointer-events-auto relative z-10 mx-auto w-full max-w-(--chat-content-max-width)"><div data-slot="composer-shell" class="group/composer-surface relative"><div data-slot="composer-host" class="relative z-10 w-full rounded-2xl"><form data-chat-composer-form="true" class="mx-auto w-full min-w-0 max-w-(--chat-content-max-width)" onsubmit="return false">
 <div data-chat-composer-surface="true" class="relative"><div style="padding:14px 18px 6px"><div class="relative"><div class="composer-tiptap -m-1 block min-h-[round(up,calc(2lh+--spacing(2)),1px)] overflow-y-auto p-1 whitespace-pre-wrap bg-transparent leading-relaxed text-foreground focus:outline-none text-sm" contenteditable="true" role="textbox">{ph}</div></div></div>
-<div class="flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2" style="gap:4px;position:relative">{menu}{button("Model "+ICON(DOWN,12),"border-transparent text-muted-foreground")}{button("High","border-transparent text-muted-foreground")}{button("Full access","border-transparent text-muted-foreground")}<span style="flex:1"></span><button type="submit" class="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64">{ICON(UP,16)}</button></div></div></form></div></div></div>'''
+<div class="flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2" style="gap:4px;position:relative">{menu}{button("Model "+ICON(DOWN,12),"border-transparent text-muted-foreground")}{button("High","border-transparent text-muted-foreground")}{button("Full access","border-transparent text-muted-foreground")}<span style="flex:1"></span><button type="submit" class="flex size-8 shrink-0 items-center justify-center rounded-full bg-message-action text-message-action-foreground hover:bg-message-action-hover disabled:opacity-64">{ICON(UP,16)}</button></div></div></form></div><div data-slot="composer-context-strip" class="surface-glass relative flex w-full items-center gap-2 overflow-x-clip px-2 pt-2 text-muted-foreground text-xs"><span>Current checkout</span><span style="flex:1"></span><span>main</span></div></div></div>'''
 
 
 TERMINAL = '''<aside data-thread-terminal-drawer="true" class="shrink-0 border-t" style="height:128px;background:var(--terminal-background);color:var(--terminal-foreground);padding:10px 16px;font:12px/1.6 ui-monospace,Menlo,monospace;white-space:pre;position:relative;z-index:30"><span style="color:var(--app-theme-accent)">sample-app</span> <span style="color:var(--app-theme-placeholder)">fix/reconnect-jitter</span> $ bun test src/session
@@ -137,7 +147,7 @@ def page(mode):
     head = "New thread" if empty else "Rework the session reconnect backoff"
     comp = composer(menu, "" if mode != "typing" else "Now add a metric for how many retries each client makes")
     if empty:
-        overlay = f'<div data-chat-composer-overlay="true" class="pointer-events-none absolute inset-0 z-20 flex flex-col" style="justify-content:center"><div class="chat-composer-lane w-full"><h1 class="w-full text-center font-normal" style="font-size:20px;margin-bottom:20px">What should we build in sample-app?</h1>{comp}</div></div>'
+        overlay = f'<div data-chat-composer-overlay="true" class="pointer-events-none absolute inset-0 z-20 flex flex-col" style="justify-content:center"><div class="chat-composer-lane w-full"><div class="mx-auto flex w-full max-w-5xl flex-col items-center" style="margin-bottom:20px"><div class="w-full"><h1 class="w-full text-center font-normal" style="font-size:24px">What should we build in sample-app?</h1></div><p class="mt-2 flex h-6 w-full items-center justify-center text-sm"><button class="pointer-events-auto text-muted-foreground">or start without a project</button></p></div>{comp}</div></div>'
     else:
         overlay = f'<div data-chat-composer-overlay="true" class="pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5"><div class="chat-composer-lane w-full">{comp}<div style="height:20px"></div></div></div>'
     tip = "" if mode != "menu" else '<div data-slot="tooltip-popup" class="relative flex rounded-md border bg-popover text-xs" style="position:fixed;right:20px;top:50px;z-index:90"><div class="min-w-0 px-2 py-1">Open the diff for this thread</div></div>'

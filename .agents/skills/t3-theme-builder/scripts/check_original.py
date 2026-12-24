@@ -1,4 +1,6 @@
 """Fail when the art reuses the reference image's pixels. Exits 1 on a copy.
+Run it on anything that will be published; a private theme may use those pixels.
+It can only catch copies, never clear art: it has passed a subject reused cell for cell.
 
 Looks for patches of the reference, at many sizes, mirrored or recoloured, inside the art. It catches
 pasting, resampling and close tracing of areas about 40 x 40 cells or larger; a smaller reused detail can
@@ -80,7 +82,8 @@ def main():
     if count >= NEEDED:
         print("FAIL the art copies the reference; draw it again from scratch")
         sys.exit(1)
-    print("OK no copied patches found")
+    print("no copied patches found. This does NOT clear the art for publishing: a subject cut out, shifted or "
+          "redrawn over the reference can pass. Compare the two by eye.")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,13 @@ PAIRS = [
 def css_problems(css):
     plain = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     problems = []
+    left = sorted(set(re.findall(r"__[A-Z][A-Z_]*__", plain)))
+    if left:
+        problems.append(f"css still holds placeholders {', '.join(left)}; build_theme.py and backdrop.css are out of step")
+    if "var(--theme-background-image" not in plain:
+        problems.append("css never shows the background image")
+    if not re.search(r"prefers-reduced-motion:\s*reduce[^@]*--theme-background-image:\s*url\([\"']?data:image", plain):
+        problems.append("no still frame for prefers-reduced-motion; an animated image ignores that setting")
     if len(css) > MAX_CSS:
         problems.append(f"css is {len(css)} characters (limit {MAX_CSS})")
     if re.search(r"@import|image-set\(", plain, re.I):

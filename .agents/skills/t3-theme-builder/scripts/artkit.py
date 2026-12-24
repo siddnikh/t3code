@@ -20,12 +20,19 @@ def canvas(width=288, height=180, colour="#000000"):
 
 
 def main_colours(path, count=6):
-    """The reference's main colours, to take as inspiration. There is deliberately no helper that
-    brings its pixels onto the canvas."""
+    """The reference's main colours, to take as inspiration."""
     quantised = Image.open(path).convert("RGB").quantize(count)
     palette = quantised.getpalette()
     ranked = sorted(quantised.getcolors(1 << 24), reverse=True)
     return ["#%02x%02x%02x" % tuple(palette[i * 3 : i * 3 + 3]) for _, i in ranked]
+
+
+def load_cells(path, width):
+    """The picture as cells, `width` wide. Only for a theme that stays private: a published theme
+    uses none of the reference's pixels."""
+    image = Image.open(path).convert("RGB")
+    height = round(image.height * width / image.width)
+    return np.array(image.resize((width, height), Image.Resampling.BOX))
 
 
 def put(c, x, y, colour):
@@ -76,14 +83,26 @@ def sparkle(c, x, y, level, core, mid, dim):
     put(c, x, y, core)
 
 
-def save_loop(frames, out_dir, theme_id, ms=125, still_frame=0):
-    """Write <id>.webp (lossless, looping), <id>.still.webp and a few large PNGs to look at."""
+def save_levels(draw, out_dir, theme_id, frames=80, ms=125, still_frame=0):
+    """Write the three motion levels and a few large PNGs to look at.
+
+    draw(frame, frames, level) returns one canvas; level is "calm" or "lively". Draw the same picture for
+    both and let level only decide what moves, so the composition is identical.
+    <id>.webp is calm (the default), <id>.still.webp one calm frame, <id>.lively.webp the busier loop.
+    """
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    images = [Image.fromarray(f) for f in frames]
-    images[0].save(out / f"{theme_id}.webp", save_all=True, append_images=images[1:], duration=ms,
-                   loop=0, lossless=True, quality=100, method=6)
-    images[still_frame].save(out / f"{theme_id}.still.webp", lossless=True, quality=100, method=6)
-    height, width = frames[0].shape[:2]
-    for k in range(4):
-        images[k * len(images) // 4].resize((width * 5, height * 5), Image.NEAREST).save(out / f"look-{k}.png")
+    for level, name in (("calm", theme_id), ("lively", f"{theme_id}.lively")):
+        images = [Image.fromarray(draw(i, frames, level)) for i in range(frames)]
+        images[0].save(out / f"{name}.webp", save_all=True, append_images=images[1:], duration=ms,
+                       loop=0, lossless=True, quality=100, method=6)
+        if level == "calm":
+            images[still_frame].save(out / f"{theme_id}.still.webp", lossless=True, quality=100, method=6)
+        height, width = images[0].height, images[0].width
+        for k in range(4):
+            images[k * frames // 4].resize((width * 5, height * 5), Image.NEAREST).save(out / f"look-{level}-{k}.png")
+
+
+def mix(first, second, share):
+    """A colour between two, for soft brightness changes; share is 0..1."""
+    return "#%02x%02x%02x" % tuple(np.round(rgb(first) * (1 - share) + rgb(second) * share).astype(int))

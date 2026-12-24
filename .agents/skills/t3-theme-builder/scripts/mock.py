@@ -39,7 +39,7 @@ def kebab(role):
     return SPECIAL.get(role, re.sub(r"([A-Z])", lambda m: "-" + m[1].lower(), role))
 
 
-CHECKED = ("chat-1280", "chat-1440", "chat-1920", "empty-1280", "empty-1440", "empty-1920")
+CHECKED = ("chat-1280", "chat-1440", "chat-1920", "typing-1440", "empty-1280", "empty-1440", "empty-1920")
 # Text in the chat area that has no solid box between it and the art.
 UNCOVERED_JS = """() => {
   const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -73,9 +73,13 @@ LAYOUT_JS = """() => {
   for (const selector of ['[data-slot="sidebar"]', "[data-chat-header]", "[data-chat-column]", "[data-chat-canvas]",
       '[data-workspace-area="conversation"]', ".messages-timeline-scroll", ".chat-content-lane", ".chat-composer-lane",
       "[data-timeline-row-kind]", "[data-user-message-bubble]", ".chat-markdown-codeblock", ".chat-markdown-codeblock pre",
+      ".chat-markdown-table-container", ".chat-markdown table", '[data-slot="composer-context-strip"]',
       '[data-slot="composer-host"]', ".composer-tiptap"]) {
     document.querySelectorAll(selector).forEach((e, i) => put(`${selector} #${i}`, e.getBoundingClientRect()));
   }
+  document.querySelectorAll("[data-user-message-bubble]").forEach((e, i) => {
+    out[`bubble max width #${i}`] = [parseFloat(getComputedStyle(e).maxWidth) || 0, 0, 0, 0];
+  });
   const scroller = document.querySelector(".messages-timeline-scroll");
   if (scroller) out["scrollable area"] = [scroller.clientWidth, scroller.clientHeight, scroller.scrollHeight, 0];
   const walk = document.createTreeWalker(document.querySelector("[data-chat-column]"), NodeFilter.SHOW_TEXT);
@@ -88,8 +92,63 @@ LAYOUT_JS = """() => {
   }
   return out;
 }"""
+# Contrast of text on solid surfaces, from the colours the page actually renders, not from the spec.
+RENDERED_JS = """() => {
+  const paint = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = (colour) => {
+    paint.clearRect(0, 0, 1, 1); paint.fillStyle = colour; paint.fillRect(0, 0, 1, 1);
+    return Array.from(paint.getImageData(0, 0, 1, 1).data);
+  };
+  const out = [];
+  for (const el of document.querySelectorAll("#app *:not(svg, svg *)")) {
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+    const box = el.getBoundingClientRect();
+    if (!own.length || !box.width || box.bottom < 0 || box.top > innerHeight) continue;
+    const layers = [];
+    let back = null;
+    for (let node = el; node && !node.matches('[data-workspace-area="conversation"]'); node = node.parentElement) {
+      const colour = rgba(getComputedStyle(node).backgroundColor);
+      if (colour[3] >= 250) { back = colour; break; }
+      if (colour[3]) layers.unshift(colour);
+    }
+    if (back) out.push({ text: own[0].textContent.trim().slice(0, 40), colour: rgba(getComputedStyle(el).color), back, layers });
+  }
+  return out;
+}"""
+
+
+def rendered_contrast(page):
+    over = lambda top, under: np.array(top[:3], float) * top[3] / 255 + under * (1 - top[3] / 255)
+    lowest = None
+    for item in page.evaluate(RENDERED_JS):
+        back = np.array(item["back"][:3], float)
+        for layer in item["layers"]:
+            back = over(layer, back)
+        light, dark = luminance(over(item["colour"], back)), luminance(back)
+        ratio = float((max(light, dark) + 0.05) / (min(light, dark) + 0.05))
+        if lowest is None or ratio < lowest[0]:
+            lowest = (ratio, item["text"])
+    return lowest
+
+
+# A reply-sized box is a panel; an unboxed new-thread heading or sub-line sits straight on the art.
+BOXES_JS = """() => {
+  const solid = (e) => !/rgba\\(.*, 0\\)$|transparent/.test(getComputedStyle(e).backgroundColor);
+  return {
+    reply: [...document.querySelectorAll('[data-message-role="assistant"] > *, [data-message-role="assistant"] .chat-markdown')].some(solid),
+    cramped: [...document.querySelectorAll(".chat-markdown-table-container")].some((table) => {
+      const cell = table.querySelector("td, th");
+      const range = document.createRange(); range.selectNodeContents(cell);
+      const spread = Math.max(0, ...getComputedStyle(table).boxShadow.split(/,(?![^(]*\\))/)
+        .map((s) => parseFloat((s.match(/-?[\\d.]+px/g) || [])[3]) || 0));
+      return range.getBoundingClientRect().left - table.getBoundingClientRect().left + spread < 3;
+    }),
+    nested: [...document.querySelectorAll('[data-user-message-bubble] :is(p, ul, ol, blockquote, h1, h2, h3)')].some(solid),
+    heading: [...document.querySelectorAll('[data-chat-composer-overlay] h1, [data-chat-composer-overlay] p')].filter((e) => !solid(e)).length,
+  };
+}"""
 SOLID_BOXES_JS = """() => [...document.querySelectorAll(
-  '[data-user-message-bubble], [data-message-role="assistant"] > *, [data-timeline-row-kind]:not([data-timeline-row-kind="message"]) > *')]
+  '[data-user-message-bubble], .chat-markdown > *, [data-timeline-row-kind]:not([data-timeline-row-kind="message"]) > *')]
   .map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })"""
 
 
@@ -202,7 +261,8 @@ def main():
     if image is None:
         sys.exit(f"no background image {theme_id}.webp beside {path.name}")
     spec = load_json(args.spec)
-    heroes = spec.get("art", {}).get("heroes", [])
+    art_spec = spec.get("art", {})
+    heroes = art_spec.get("heroes", [])
     frames, _, _ = read_frames(image)
     css_source = pathlib.Path(args.app_css)
     if not css_source.is_file():
@@ -241,6 +301,11 @@ def main():
             return page
 
         problems = []
+        if not heroes and art_spec.get("noCharacters"):
+            print('WARN the spec says there are no characters ("noCharacters"), so nothing was checked for cover')
+        elif not heroes:
+            problems.append('art.heroes is empty, so no character can be checked for cover; list their boxes, '
+                            'or set art.noCharacters to true if the theme really has none')
         art_height, art_width = frames.shape[1:3]
         for name, mode, width, height in SHOTS:
             page = open_page(mode, width, height)
@@ -253,6 +318,18 @@ def main():
                 plain.close()
                 if changed:
                     problems.append(f"{name}: the theme changes the layout ({len(changed)} elements, first: {changed[0]})")
+                solid = rendered_contrast(page)
+                if solid and solid[0] < 4.5:
+                    problems.append(f"{name}: {solid[1]!r} renders at {solid[0]:.2f}:1 on its own surface")
+                boxes = page.evaluate(BOXES_JS)
+                if boxes["reply"]:
+                    problems.append(f"{name}: a whole reply has one solid box, which acts as a panel; box each block")
+                if boxes["cramped"]:
+                    problems.append(f"{name}: table text touches the edge of its box")
+                if boxes["nested"]:
+                    problems.append(f"{name}: a box inside a user message; the bubble is its only box")
+                if boxes["heading"]:
+                    problems.append(f"{name}: the new-thread heading or the line under it has no solid box")
                 line = f"{name}: layout {'CHANGED' if changed else 'same as unthemed'}"
                 worst = uncovered_contrast(page, frames, spec, chat=mode != "empty")
                 line += f"; uncovered text lowest {worst[0]:.2f}:1 ({worst[1]!r})" if worst else "; no uncovered text"
@@ -262,7 +339,7 @@ def main():
                         line += f"; hero at {box[0]},{box[1]} {clear:.0%} clear"
                         if clear < 0.9:
                             problems.append(f"{name}: the hero at {box[0]},{box[1]} is covered or cut off ({clear:.0%} clear)")
-                else:
+                elif mode != "typing":
                     column = page.evaluate("""() => { const a = document.querySelector('.chat-content-lane').getBoundingClientRect();
                       const c = document.querySelector('[data-slot="composer-host"]').getBoundingClientRect();
                       const h = document.querySelector('[data-chat-header]').getBoundingClientRect();
@@ -278,11 +355,24 @@ def main():
 
         if len(frames) > 1:
             page = open_page("closed", 1440, 900)
+            page.emulate_media(reduced_motion="reduce", color_scheme=theme["appearance"])
+            page.wait_for_timeout(500)
+            taken = []
+            for _ in range(5):
+                taken.append(np.array(Image.open(io.BytesIO(page.screenshot(animations="disabled")))))
+                page.wait_for_timeout(1100)
+            moving = int(np.any([(t != taken[0]).any(2) for t in taken[1:]], axis=0).sum())
+            page.close()
+            print(f"motion with reduced motion on: {moving} pixels changed")
+            if moving:
+                problems.append("the art still moves with reduced motion on")
+
+            page = open_page("closed", 1440, 900)
             boxes = page.evaluate(SOLID_BOXES_JS)
             taken = []
-            for _ in range(4):
-                taken.append(np.array(Image.open(io.BytesIO(page.screenshot())).convert("RGB")))
-                page.wait_for_timeout(700)
+            for _ in range(10):
+                taken.append(np.array(Image.open(io.BytesIO(page.screenshot(animations="disabled"))).convert("RGB")))
+                page.wait_for_timeout(1000)
             page.close()
             moved = np.any([(t != taken[0]).any(2) for t in taken[1:]], axis=0)
             showing = int(moved[TOPBAR:680].sum())

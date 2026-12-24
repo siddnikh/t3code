@@ -1,7 +1,9 @@
 """spec.json -> <out>/<id>.json: every colour role plus the background CSS."""
 import argparse
+import base64
 import json
 import pathlib
+import re
 
 from themelib import ID_PATTERN, MAX_CSS, load_json
 
@@ -68,11 +70,20 @@ def backdrop(spec):
         "__HALF_W__": str(width // 2), "__W__": str(width), "__H__": str(height),
         "__RATIO__": f"{100 * width / height:.3f}", "__RENDERING__": "pixelated" if art.get("pixelated", True) else "auto",
         "__SIDE__": palette["side"], "__SURFACE__": palette["surface"], "__ACCENT__": palette["accent"], "__CANVAS__": palette["canvas"], "__EDGE__": edge,
-        "__LINE__": palette["line"], "__GRID__": grid,
+        "__LINE__": palette["line"], "__CODE__": palette["code"], "__LINK__": palette.get("link", palette["accent"]), "__GRID__": grid,
     }
     for key, value in values.items():
         css = css.replace(key, value)
     return css
+
+
+def reduced_motion(still):
+    """An animated image ignores the system setting, so swap in the still frame, carried in the CSS."""
+    data = base64.b64encode(still.read_bytes()).decode()
+    return ("@media (prefers-reduced-motion: reduce) {\n"
+            '  [data-workspace-area="conversation"] {\n'
+            f'    --theme-background-image: url("data:image/webp;base64,{data}") !important;\n'
+            "  }\n}\n")
 
 
 def build(spec_path, out_dir):
@@ -89,6 +100,13 @@ def build(spec_path, out_dir):
     css = f"/* {spec['name']} */\n" + backdrop(spec) + code_map(spec.get("syntax", {}))
     if spec.get("extraCss"):
         css += (spec_path.parent / spec["extraCss"]).read_text(encoding="utf-8")
+    still = pathlib.Path(out_dir) / f"{spec['id']}.still.webp"
+    if not still.is_file():
+        raise SystemExit(f"{still} is missing; draw the art first (artkit.save_levels), the still frame goes in the css")
+    css += reduced_motion(still)
+    left = sorted(set(re.findall(r"__[A-Z][A-Z_]*__", css)))
+    if left:
+        raise SystemExit(f"backdrop.css has placeholders this script does not fill: {', '.join(left)}")
     if len(css) > MAX_CSS:
         raise SystemExit(f"css is {len(css)} characters; the limit is {MAX_CSS}")
     theme = {"name": spec["name"], "appearance": spec.get("appearance", "dark"),

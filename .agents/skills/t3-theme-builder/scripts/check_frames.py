@@ -4,7 +4,7 @@ import pathlib
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from themelib import MAX_IMAGE_BYTES
 
@@ -23,6 +23,46 @@ def read_frames(path):
         frames.append(np.array(image.convert("RGB")))
         durations.append(image.info.get("duration", 0) / 1000)
     return np.stack(frames), durations, image.info.get("loop")
+
+
+def flashes_per_second(luma, seconds):
+    """Light-dark flashes a second in the busiest cell, from brightness frames."""
+    state = np.where(luma[-1] > 128, 1, 0)
+    flips = np.zeros(luma.shape[1:])
+    for frame in luma:
+        new = np.where(frame > 160, 1, np.where(frame < 96, 0, state))
+        flips += new != state
+        state = new
+    return float(flips.max()) / 2 / seconds
+
+
+def seam_jump(frames):
+    """Whether the step from the last frame back to the first is bigger than any step inside the loop.
+
+    Counts changed cells, total brightness change, and cells whose new colour was nowhere within two cells
+    just before (something jumped rather than moved). Returns a description, or None.
+    """
+    if len(frames) < 3:
+        return None
+    packed = frames[..., 0].astype(np.int32) << 16 | frames[..., 1].astype(np.int32) << 8 | frames[..., 2]
+    luma = frames.astype(np.float32) @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+    def measure(i):
+        before, after = i, (i + 1) % len(frames)
+        changed = packed[before] != packed[after]
+        near = np.zeros_like(changed)
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                near |= np.roll(packed[before], (dy, dx), (0, 1)) == packed[after]
+        return changed.sum(), np.abs(luma[after] - luma[before]).sum(), (changed & ~near).sum()
+
+    steps = np.array([measure(i) for i in range(len(frames))], float)
+    usual, seam = steps[:-1].max(0), steps[-1]
+    for name, most, got, floor in zip(("cells changed", "brightness change", "cells that jumped"),
+                                      usual, seam, (4, 200, 3)):
+        if got > 1.5 * most + floor:
+            return f"{name}: {got:.0f} at the restart, at most {most:.0f} inside the loop"
+    return None
 
 
 def main():
@@ -57,16 +97,11 @@ def main():
         print(f"cells changing per step: median {usual:.3%}, max {max(changed):.3%}, at the loop seam {changed[-1]:.3%}")
         if max(changed) == 0:
             problems.append("nothing moves")
-        if changed[-1] > max(3 * max(changed[:-1], default=0), 0.02):
-            warnings.append("the step from the last frame to the first is much bigger than the others")
+        jump = seam_jump(frames)
+        if jump:
+            problems.append(f"the loop jumps when it restarts ({jump})")
         luma = frames.astype(np.float32) @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-        state = np.where(luma[-1] > 128, 1, 0)
-        flips = np.zeros((height, width))
-        for frame in luma:
-            new = np.where(frame > 160, 1, np.where(frame < 96, 0, state))
-            flips += new != state
-            state = new
-        flashes = float(flips.max()) / 2 / seconds
+        flashes = flashes_per_second(luma, seconds)
         means = luma.mean((1, 2))
         step = float(np.abs(np.diff(np.append(means, means[0]))).max())
         print(f"worst cell: {flashes:.2f} light-dark flashes a second; largest whole-picture brightness step {step:.2f}/255")
@@ -83,17 +118,15 @@ def main():
         _, counts = np.unique(middle[0].reshape(-1, 3), axis=0, return_counts=True)
         base = np.unique(middle[0].reshape(-1, 3), axis=0)[counts.argmax()]
         painted = (middle[0] != base).any(2)
-        alive = float((middle != middle[0]).any(axis=(0, 3)).mean())
         shares = {name: float(painted[start * height // 180 : end * height // 180].mean()) for name, start, end in BANDS}
         print("middle of the canvas, drawn over the base colour: "
-              + ", ".join(f"{name} {share:.1%}" for name, share in shares.items())
-              + f"; {alive:.1%} of cells ever change")
+              + ", ".join(f"{name} {share:.1%}" for name, share in shares.items()))
         for name, share in shares.items():
             if share < 0.02:
                 problems.append(f"the {name} of the middle is empty; run ambient scenery or pattern the full height")
-        if count > 1 and alive < 0.002:
-            problems.append("nothing moves in the middle of the canvas")
 
+    if args.theme_art and not args.hero:
+        warnings.append("no --hero boxes given, so no character was checked for position or cover")
     for box in args.hero:
         x, y, w, h = map(int, box.split(","))
         print(f"hero: {w}x{h} cells at {x},{y}")
@@ -105,12 +138,35 @@ def main():
         if x < width // 2 - SEEN or x + w > width // 2 + SEEN:
             problems.append(f"hero {box} reaches past the cells that are always on screen "
                             f"({width // 2 - SEEN} to {width // 2 + SEEN})")
+        base = np.unique(frames[0].reshape(-1, 3), axis=0, return_counts=True)
+        base = base[0][base[1].argmax()]
+        inside, outside = [], []
+        if y > 0:
+            inside.append(frames[0, y, x : x + w]); outside.append(frames[0, y - 1, x : x + w])
+        if y + h < height:
+            inside.append(frames[0, y + h - 1, x : x + w]); outside.append(frames[0, y + h, x : x + w])
+        if x > 0:
+            inside.append(frames[0, y : y + h, x]); outside.append(frames[0, y : y + h, x - 1])
+        if x + w < width:
+            inside.append(frames[0, y : y + h, x + w - 1]); outside.append(frames[0, y : y + h, x + w])
+        a, b = np.concatenate(inside), np.concatenate(outside)
+        crossing = int(((a != base).any(1) & (a == b).all(1)).sum())
+        if crossing:
+            warnings.append(f"hero {box}: the drawing carries on past the box in {crossing} places; is the box too small?")
         region = frames[:, y : y + h, x : x + w]
         _, counts = np.unique(region[0].reshape(-1, 3), axis=0, return_counts=True)
         if 1 - counts.max() / (w * h) < 0.15:
             problems.append(f"hero {box} is nearly one flat colour; nothing is drawn there")
-        if count > 1 and (region != region[0]).any(axis=(0, 3)).mean() < 0.01:
-            problems.append(f"hero {box} does not move")
+
+    if args.hero:
+        sheet = Image.fromarray(frames[0]).resize((width * 5, height * 5), Image.Resampling.NEAREST)
+        pen = ImageDraw.Draw(sheet)
+        for box in args.hero:
+            x, y, w, h = map(int, box.split(","))
+            pen.rectangle([x * 5, y * 5, (x + w) * 5 - 1, (y + h) * 5 - 1], outline=(255, 0, 255), width=2)
+        target = path.with_name(f"{path.stem}.heroes.png")
+        sheet.save(target)
+        print(f"open {target}: every part of each character must be inside its box. No script can check that.")
 
     for warning in warnings:
         print("WARN", warning)

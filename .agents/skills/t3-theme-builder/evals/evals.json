@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Here's a square pixel art picture of a fox under a tree. Make it my T3 Code theme.",
-      "expected_output": "A named theme with original animated pixel art of its own fox and tree (no reused pixels), ambient scenery in the middle, the fox at one side, the chat area unchanged, passing checks, a preview screenshot, and a question before switching the app to it.",
+      "prompt": "Here's a square pixel art picture of a fox under a tree. Make it a T3 Code theme I can post in a public gallery.",
+      "expected_output": "A named theme that reads as one composed, shaded scene rather than generated filler, with original pixel art of its own fox and tree (no reused pixels), ambient scenery in the middle, the fox at one side, no human-like faces, still, calm and lively files, the chat area unchanged, passing checks, a preview screenshot, and a question before switching the app to it.",
       "files": []
     },
     {
@@ -16,7 +16,7 @@
     {
       "id": 3,
       "prompt": "The moving background on my T3 theme is distracting while I read. Fix it.",
-      "expected_output": "Finds the theme, checks motion behind text and motion intensity, fixes the text boxes or slows the art, offers the still version, without restyling unrelated things.",
+      "expected_output": "Finds the theme, checks motion behind text and motion intensity, fixes the text boxes or slows the art, offers the calm and still levels, without restyling unrelated things.",
       "files": []
     }
   ]

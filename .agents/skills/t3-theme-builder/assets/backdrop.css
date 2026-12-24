@@ -36,18 +36,38 @@ __SEL__ {
     __GRID__var(--theme-background-image, none) var(--th-x) 0 / var(--th-w) auto no-repeat,
     __CANVAS__ !important;
 }
-/* Every piece of text gets its own simple, solid box, only as wide as it needs. The box is painted
-   with shadows, which take no room: a theme never adds padding, margins or narrows anything. */
-[data-message-role="assistant"] > *,
+/* Text sits on small solid boxes, one for each paragraph, list or heading. Never one for a whole
+   reply: that acts as a panel and hides the art. The box is painted with shadows, which take no room:
+   a theme never adds padding, margins or narrows anything. The new-thread heading is nested inside
+   the composer overlay, and the line under it follows the heading or the heading's wrapper. */
+[data-message-role="assistant"]
+  :is(.chat-markdown, .chat-markdown > div)
+  > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6),
 [data-chat-composer-overlay] h1,
-[data-chat-composer-overlay] h1 ~ p {
+[data-chat-composer-overlay] :is(h1, :has(> h1)) ~ p {
   width: fit-content !important;
   max-width: 100%;
   background: __CANVAS__ !important;
-  border-radius: 6px;
+  border-radius: 8px;
   box-shadow:
-    0 0 0 4px __CANVAS__,
-    0 0 0 5px __LINE__;
+    0 0 0 3px __CANVAS__,
+    0 0 0 4px __LINE__;
+}
+/* Shadows stay within 4px: the chat lane clips anything further out. */
+/* Code and tables are as wide as the app makes them: fit-content would narrow them. */
+.chat-markdown-codeblock,
+.chat-markdown-table-container {
+  background: __CODE__ !important;
+  border-radius: 8px !important;
+  box-shadow:
+    0 0 0 3px __CODE__,
+    0 0 0 4px __LINE__;
+}
+/* The outline is drawn inside the bubble so nothing around it can clip a side. Its width is left alone. */
+[data-user-message-bubble] {
+  border-radius: 8px !important;
+  outline: 1px solid __LINE__;
+  outline-offset: -1px;
 }
 /* Activity rows and the time under a bubble sit tight against their neighbours, so their boxes
    grow sideways only: no outline, and nothing above or below. */
@@ -56,18 +76,29 @@ __SEL__ {
   width: fit-content !important;
   max-width: 100%;
   background: __CANVAS__ !important;
-  border-radius: 4px;
+  border-radius: 8px;
   box-shadow:
     -4px 0 0 __CANVAS__,
     4px 0 0 __CANVAS__;
 }
 /* Keep centred text centred once its box is only as wide as the words. */
 [data-chat-composer-overlay] h1,
-[data-chat-composer-overlay] h1 ~ p {
+[data-chat-composer-overlay] :is(h1, :has(> h1)) ~ p {
   margin-inline: auto !important;
+}
+/* The app's link colour wins without !important. */
+.chat-markdown a {
+  color: __LINK__ !important;
+}
+/* The thread details card floats over the art. */
+[data-thread-details-card],
+[data-slot="composer-context-strip"] {
+  background: __SURFACE__ !important;
+  border-radius: 8px !important;
 }
 /* The composer floats over text and art, so it must be solid. */
 [data-slot="composer-host"] {
+  border-radius: 8px !important;
   background: __SURFACE__ !important;
   box-shadow: 0 0 0 1px __EDGE__ !important;
 }
@@ -75,6 +106,7 @@ __SEL__ {
   box-shadow: 0 0 0 2px __ACCENT__ !important;
 }
 [data-slot="composer-host"]::after {
+  border-radius: 8px !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
