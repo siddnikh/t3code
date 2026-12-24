@@ -8,6 +8,7 @@ import { themeCssValueFetches, themeCssWithoutDeclarations } from "@t3tools/shar
 let themeSheet: CSSStyleSheet | null = null;
 let appliedCss = "";
 let keyframesHeld = false;
+let frozenStill = false;
 
 type RuleParent = Pick<CSSStyleSheet, "cssRules" | "deleteRule">;
 
@@ -113,10 +114,44 @@ function dropKeyframes(parent: RuleParent): void {
   }
 }
 
-/** Stops the theme's own animations, or lets them run again. */
-export function setThemeCssStill(still: boolean): void {
-  if (still === keyframesHeld) return;
+/** Whether `value` embeds an image that moves by itself. */
+function embedsMovingImage(value: string): boolean {
+  if (/data:image\/(?:gif|webp|apng)/i.test(value)) return true;
+  if (/data:image\/svg\+xml/i.test(value) && /animat|keyframes/i.test(value)) return true;
+  return Array.from(
+    value.matchAll(/data:image\/(?:png|svg\+xml);base64,([a-z0-9+/]+={0,2})/gi),
+    ([, data]) => data!,
+  ).some((data) => /acTL|<animat|@keyframes/.test(atob(data)));
+}
+
+/** Removes what can still move without the theme's keyframes: the app's, and embedded images. */
+function holdStill(parent: Pick<CSSStyleSheet, "cssRules">): void {
+  for (const rule of parent.cssRules) {
+    if ("style" in rule && rule.style instanceof CSSStyleDeclaration) {
+      const style = rule.style;
+      const properties = Array.from({ length: style.length }, (_, index) => style.item(index));
+      if (
+        properties.includes("animation-name") &&
+        style.getPropertyValue("animation-name") !== "none"
+      ) {
+        style.removeProperty("animation");
+      }
+      for (const property of properties) {
+        if (embedsMovingImage(style.getPropertyValue(property))) style.removeProperty(property);
+      }
+    }
+    if (isRuleParent(rule)) holdStill(rule);
+  }
+}
+
+/**
+ * Stops the theme's own animations, or lets them run again. `frozen` also stops it from using
+ * the app's animations or embedded moving images.
+ */
+export function setThemeCssStill(still: boolean, frozen = false): void {
+  if (still === keyframesHeld && frozen === frozenStill) return;
   keyframesHeld = still;
+  frozenStill = frozen;
   const css = appliedCss;
   appliedCss = "";
   applyThemeCss(css);
@@ -150,6 +185,7 @@ export function applyThemeCss(css: string | undefined): void {
     themeSheet.replaceSync(withoutFetchingShorthands(next));
     stripFetches(themeSheet);
     if (keyframesHeld) dropKeyframes(themeSheet);
+    if (frozenStill) holdStill(themeSheet);
   } catch (error) {
     // A half-cleaned sheet can still fetch; leave none applied so the next call retries.
     themeSheet.replaceSync("");

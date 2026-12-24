@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { applyThemeCss, setThemeCssStill } from "./themeCss";
+import { applyThemeCss, readAppliedThemeCss, setThemeCssStill } from "./themeCss";
 
 it("applies theme CSS and drops every rule that would load a remote file", () => {
   const probe = document.createElement("div");
@@ -115,4 +115,32 @@ it("drops the theme's keyframes while held still, and brings them back", () => {
   expect(keyframes()).toEqual([]);
   setThemeCssStill(false);
   expect(keyframes()).toEqual(["@keyframes theme-next"]);
+});
+
+it("stops app animations and embedded moving images only while frozen", () => {
+  using _css = {
+    [Symbol.dispose]: () => {
+      setThemeCssStill(false);
+      applyThemeCss(undefined);
+    },
+  };
+  const applied = () => readAppliedThemeCss();
+  applyThemeCss(`
+    .spinner { animation: spin 1s infinite; }
+    .quiet::after { animation: none; }
+    body { background-image: url("data:image/gif;base64,R0lGOD"); }
+    html { background-image: url("data:image/svg+xml,<svg><rect/></svg>"); }
+  `);
+  setThemeCssStill(true);
+  expect(applied()).toContain("infinite");
+  setThemeCssStill(true, true);
+  expect(applied()).not.toContain("infinite");
+  expect(applied()).not.toContain("image/gif");
+  expect(applied()).toContain("image/svg+xml");
+  expect(applied()).toMatch(
+    /quiet::after \{ animation: (auto ease 0s 1 normal none running )?none/,
+  );
+  setThemeCssStill(false);
+  expect(applied()).toContain("infinite");
+  expect(applied()).toContain("image/gif");
 });

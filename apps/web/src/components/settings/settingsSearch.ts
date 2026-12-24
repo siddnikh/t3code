@@ -412,7 +412,9 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Theme motion"),
     to: "/settings/appearance",
     searchTerms: [
-      msg("animation background wallpaper still calm lively reduce distraction slider"),
+      msg(
+        "animation background wallpaper still calm lively freeze static reduce distraction slider",
+      ),
     ],
   },
   {

@@ -20,6 +20,13 @@ export function getThemeMotion(): ThemeMotion | null {
     : getClientSettings().themeMotion;
 }
 
+/** Whether themes are frozen into a still picture. Null while the saved choice is being read. */
+export function getThemeFrozen(): boolean | null {
+  return getClientSettingsHydrationStatusSnapshot() === "pending"
+    ? null
+    : getClientSettings().themeFrozen;
+}
+
 export function subscribeThemeMotion(listener: () => void): () => void {
   const query = window.matchMedia(REDUCED_MOTION_QUERY);
   query.addEventListener("change", listener);

@@ -19,6 +19,36 @@ let appliedThemeId: string | undefined;
 let shownKey: string | null = null;
 // Null until the saved level has been read. Set from outside: importing settings here is a cycle.
 let motion: ThemeMotion | null = null;
+let frozen = false;
+let shownFrozen = false;
+let freezeFailed = false;
+const freezeListeners = new Set<() => void>();
+
+/** Whether the frozen wallpaper could not be drawn, so Settings can say so. */
+export const themeFreezeFailed = () => freezeFailed;
+
+export function subscribeThemeFreezeFailed(listener: () => void): () => void {
+  freezeListeners.add(listener);
+  return () => freezeListeners.delete(listener);
+}
+
+function setFreezeFailed(next: boolean): void {
+  if (next === freezeFailed) return;
+  freezeFailed = next;
+  for (const listener of freezeListeners) listener();
+}
+
+/** One frame of an image that may be animated, as a still picture. */
+async function stillFrame(image: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(image);
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+    return await canvas.convertToBlob({ type: "image/png" });
+  } finally {
+    bitmap.close();
+  }
+}
 // Whose image is on screen or loading, so another variant of it can replace it in place.
 let shownThemeKey: string | null = null;
 let loading: AbortController | null = null;
@@ -36,6 +66,7 @@ async function loadBackground(
   environmentId: EnvironmentId,
   themeId: string,
   variant: ThemeBackgroundVariant | undefined,
+  freeze: boolean,
   signal: AbortSignal,
 ): Promise<string | null> {
   const minted = await executeAtomQuery(
@@ -62,7 +93,9 @@ async function loadBackground(
   const response = await fetch(url, { signal, cache: "no-store" });
   if (!response.ok) return null;
   const image = await response.blob();
-  return image.type.startsWith("image/") ? URL.createObjectURL(image) : null;
+  if (!image.type.startsWith("image/")) return null;
+  // The original must never be shown while frozen, so a failed frame is a failed load.
+  return URL.createObjectURL(freeze ? await stillFrame(image) : image);
 }
 
 /** The published file to show at the current motion level, or nothing yet. */
@@ -73,10 +106,9 @@ function chooseBackground(themeId: string) {
     .get(themeServerEnvironmentThemesAtom)
     ?.find((candidate) => candidate.id === themeId);
   if (!theme) return null;
-  // Fetching before the saved level is read could download a file that is then not wanted.
-  if (motion === null && (theme.backgroundStill ?? theme.backgroundLively) !== undefined) {
-    return null;
-  }
+  // Fetching before the saved level is read could download a file that is then not wanted, or
+  // show a moving one to someone who froze it.
+  if (motion === null) return null;
   if (motion === "still" && theme.backgroundStill !== undefined) {
     return { variant: "still" as const, revision: theme.backgroundStill };
   }
@@ -97,14 +129,18 @@ export function applyThemeBackground(themeId: string | undefined): void {
   const chosen = themeId === undefined ? null : chooseBackground(themeId);
   const themeKey =
     environmentId === null || chosen === null ? null : JSON.stringify([environmentId, themeId]);
+  const freeze = frozen;
   const key =
-    themeKey === null ? null : JSON.stringify([themeKey, chosen?.variant, chosen?.revision]);
+    themeKey === null
+      ? null
+      : JSON.stringify([themeKey, chosen?.variant, chosen?.revision, freeze]);
   if (key === shownKey) return;
   shownKey = key;
   loading?.abort();
   loading = null;
-  // The previous image must not show under the next theme while it loads.
-  if (themeKey === null || themeKey !== shownThemeKey) show(null);
+  setFreezeFailed(false);
+  // The previous image must not show under the next theme, or keep moving once frozen.
+  if (themeKey === null || themeKey !== shownThemeKey || (freeze && !shownFrozen)) show(null);
   shownThemeKey = themeKey;
   if (environmentId === null || themeId === undefined || chosen === null) return;
   const controller = new AbortController();
@@ -122,27 +158,36 @@ export function applyThemeBackground(themeId: string | undefined): void {
     loading = null;
     // Lets the next repaint or `online` event try again.
     shownKey = null;
+    if (freeze) setFreezeFailed(true);
   };
   const load = () => {
-    loadBackground(environmentId, themeId, chosen.variant, controller.signal).then((url) => {
-      if (controller.signal.aborted) {
-        if (url !== null) URL.revokeObjectURL(url);
-        return;
-      }
-      if (url === null) failed();
-      else {
-        loading = null;
-        show(url);
-      }
-    }, failed);
+    loadBackground(environmentId, themeId, chosen.variant, freeze, controller.signal).then(
+      (url) => {
+        if (controller.signal.aborted) {
+          if (url !== null) URL.revokeObjectURL(url);
+          return;
+        }
+        if (url === null) failed();
+        else {
+          loading = null;
+          shownFrozen = freeze;
+          show(url);
+        }
+      },
+      failed,
+    );
   };
   load();
 }
 
-/** The motion level that picks the file, swapping the shown one if it differs. */
-export function setThemeBackgroundMotion(next: ThemeMotion | null): void {
-  if (next === motion) return;
+/**
+ * The motion level that picks the file, and whether to show only a still frame of it, swapping
+ * the shown image if either differs.
+ */
+export function setThemeBackgroundMotion(next: ThemeMotion | null, freeze = false): void {
+  if (next === motion && freeze === frozen) return;
   motion = next;
+  frozen = freeze;
   applyThemeBackground(appliedThemeId);
 }
 
@@ -161,6 +206,7 @@ export function startThemeBackground(): () => void {
     loading = null;
     shownKey = null;
     shownThemeKey = null;
+    setFreezeFailed(false);
     show(null);
   };
 }

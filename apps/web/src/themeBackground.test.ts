@@ -43,6 +43,7 @@ import {
   applyThemeBackground,
   setThemeBackgroundMotion,
   startThemeBackground,
+  themeFreezeFailed,
 } from "./themeBackground";
 import { assetEnvironment } from "./state/assets";
 import { invalidateCustomThemes } from "./themePalette";
@@ -157,5 +158,48 @@ describe("theme backgrounds", () => {
     expect(createUrl.mock.calls.map(([call]) => call.input.resource)).toEqual([
       { _tag: "environment-theme-background", themeId: "nightfall", variant: "still" },
     ]);
+  });
+
+  it("shows only a still frame while frozen, and the image again after", async () => {
+    using t = setup();
+    t.fetchBackground.mockImplementation(loaded);
+    const still = new Blob(["frame"], { type: "image/png" });
+    const close = vi.fn();
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 2, height: 2, close }));
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        getContext = () => ({ drawImage: () => undefined });
+        convertToBlob = async () => still;
+      },
+    );
+    const createObjectURL = vi.spyOn(URL, "createObjectURL");
+
+    applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(createObjectURL).toHaveBeenLastCalledWith(image);
+
+    setThemeBackgroundMotion("calm", true);
+    // The moving image goes at once, not when the frame is ready.
+    expect(t.properties.get(BACKGROUND)).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(createObjectURL).toHaveBeenLastCalledWith(still);
+    expect(close).toHaveBeenCalledOnce();
+
+    setThemeBackgroundMotion("calm");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(createObjectURL).toHaveBeenLastCalledWith(image);
+  });
+
+  it("shows nothing and says so when a still frame cannot be drawn", async () => {
+    using t = setup();
+    t.fetchBackground.mockImplementation(loaded);
+    vi.stubGlobal("createImageBitmap", () => Promise.reject(new Error("undecodable")));
+
+    setThemeBackgroundMotion("calm", true);
+    applyThemeBackground("nightfall");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.properties.get(BACKGROUND)).toBeUndefined();
+    expect(themeFreezeFailed()).toBe(true);
   });
 });

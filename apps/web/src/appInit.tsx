@@ -43,7 +43,7 @@ import { startDefaultThemeAdoption } from "./hooks/useDefaultTheme";
 import { startEnvironmentThemeRepaint } from "./hooks/useEnvironmentTheme";
 import { setThemeBackgroundMotion, startThemeBackground } from "./themeBackground";
 import { setThemeCssStill } from "./themeCss";
-import { getThemeMotion, subscribeThemeMotion } from "./themeMotion";
+import { getThemeFrozen, getThemeMotion, subscribeThemeMotion } from "./themeMotion";
 import { readLocalStorageValue, subscribeLocalStorageKey } from "./hooks/useLocalStorage";
 import { startHostEnvironmentLookup } from "./state/primaryEnvironment";
 import {
@@ -143,10 +143,12 @@ function startClientAppearance(): void {
   };
   const applyThemeMotion = () => {
     const known = getThemeMotion();
-    setThemeBackgroundMotion(known);
-    const motion = known ?? "calm";
+    const frozen = getThemeFrozen();
+    setThemeBackgroundMotion(frozen === null ? null : known, frozen === true);
+    // Frozen themes get their own still rules; the level still picks which image is frozen.
+    const motion = frozen === true ? "still" : (known ?? "calm");
     root.dataset.themeMotion = motion;
-    setThemeCssStill(motion === "still");
+    setThemeCssStill(motion === "still", frozen === true);
   };
   subscribeClientSettings(apply);
   subscribeThemeMotion(applyThemeMotion);

@@ -34,6 +34,8 @@ Sidebars, the right panel, and the terminal drawer open immediately by default. 
 
 **Settings → Appearance → Theme motion** (web and desktop) has three levels: **Still**, **Calm** (the default), and **Lively**. It picks a theme's [background](#background-image) and, at **Still**, stops the animations in the theme's CSS. Reduced motion in your operating system counts as **Still**.
 
+**Still** only changes a background that comes with a still image, so some themes keep moving there. For a completely static wallpaper with any theme, turn on **Freeze** beside the slider. It shows one frame of the current background and stops the animations in the theme's CSS, including in thread pop-outs, until you turn it off.
+
 ## Theme gallery
 
 On web and desktop, **Settings → Appearance** shows a gallery of screenshot cards above the other theme options. Click a card to choose what to do with it:
