@@ -15,6 +15,11 @@ cd "$(dirname "$0")/../.."
 [ -z "$(git status --porcelain)" ] || { echo "The checkout has uncommitted changes" >&2; exit 1; }
 trap 'git checkout -q -- .' EXIT
 
+# T3 Connect needs these public identifiers, the same ones official releases carry.
+set -a
+. ./.env.example
+set +a
+
 # The app and the servers it talks to compare versions, and it can ask npm for a server that
 # matches its own. So it carries the newest official nightly it contains.
 VERSION=${VERSION:-$(git describe --tags --abbrev=0 --match 'v*-nightly.*')}
