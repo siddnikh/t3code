@@ -69,7 +69,7 @@ What differs from the official app:
 - Margin can be newer than your official app and upgrade the threads database. The official app then refuses to open it until you update that app to a version with the same database changes.
 - It has no Apple certificate, so it cannot update itself, and macOS may ask for your login password the first time you open it after an update. Choose **Always Allow**.
 - Saved connections to other machines are its own, so add them once in Margin.
-- T3 Connect sign-in is not set up in it.
+- T3 Connect is built in, using the public settings official releases use. Signing in from Margin itself has not been tested.
 - Some sentences in the app still say "T3 Code".
 
 To run it from source instead, with [Vite+](https://viteplus.dev/guide/):
